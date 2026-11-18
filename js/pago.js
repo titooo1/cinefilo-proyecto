@@ -1,95 +1,58 @@
+// Pasarela de pago: el ticket ya lo renderizó pago.php con los montos del
+// servidor. Aquí se mantienen temporizador, paneles y máscaras del diseño,
+// y se integran los llamados reales: cupón y confirmación vía fetch().
+
 document.addEventListener("DOMContentLoaded", () => {
 
     /* =====================================================
-       0. CARGA DE DATOS REALES DE LA SESIÓN
+       0. DATOS DE LA ORDEN (inyectados por pago.php)
        ===================================================== */
-    let reservaActual = null;
+    let ORDEN = { exhibicion_id: 0, totales: null, totalesBase: null, cupon: null };
     try {
-        const guardado = sessionStorage.getItem("cinefilo_reserva_temp");
-        if (guardado) reservaActual = JSON.parse(guardado);
-    } catch (e) { console.warn("No se encontró reserva previa guardada."); }
-
-    if (!reservaActual) {
-        reservaActual = {
-            boletos: [{ tipo: "General Adulto", cantidad: 1, precio: 650 }]
-        };
+        const nodo = document.getElementById("datos-orden");
+        if (nodo) ORDEN = JSON.parse(nodo.textContent);
+    } catch (e) {
+        console.warn("No se pudieron leer los datos de la orden.");
     }
 
-    const TARIFA = {
-        cargoPorBoleto: 40,   // $0.40 por boleto
-        itbmsRatio: 0.07,     // 7% ITBMS
-        cuponValido: "CINE2026",
-        descuentoFijo: 65     // Descuento de $0.65 de prueba
-    };
-
-    const formatoMoneda = (centavos) => `$${(centavos / 100).toFixed(2)}`;
+    const formatoMoneda = (dolares) => `$${Number(dolares || 0).toFixed(2)}`;
     const setTexto = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
-    let cuponAplicado = false;
+    let cuponAplicado = Boolean(ORDEN.cupon);
 
-    /* =====================================================
-       1. RENDERING DINÁMICO DEL TICKET
-       ===================================================== */
-    function renderTicket() {
-        const contenedorDesglose = document.getElementById("desglose-boletos-contenedor");
-        if (!contenedorDesglose) return;
-
-        contenedorDesglose.innerHTML = "";
-        let totalBoletosConteo = 0;
-        let subtotalBoletos = 0;
-
-        reservaActual.boletos.forEach(b => {
-            if (b.cantidad > 0) {
-                totalBoletosConteo += b.cantidad;
-                const totalItem = b.precio * b.cantidad;
-                subtotalBoletos += totalItem;
-
-                const fila = document.createElement("div");
-                fila.className = "linea-desglose";
-                fila.innerHTML = `<span>x${b.cantidad} Boleto ${b.tipo}</span><span>${formatoMoneda(totalItem)}</span>`;
-                contenedorDesglose.appendChild(fila);
-            }
-        });
-
-        const totalCargos = TARIFA.cargoPorBoleto * totalBoletosConteo;
-        const filaCargo = document.createElement("div");
-        filaCargo.className = "linea-desglose";
-        filaCargo.innerHTML = `<span>Cargo por servicio online</span><span>${formatoMoneda(totalCargos)}</span>`;
-        contenedorDesglose.appendChild(filaCargo);
-
-        let descuentoTotal = 0;
-        if (cuponAplicado) {
-            descuentoTotal = TARIFA.descuentoFijo;
-            const filaCupon = document.createElement("div");
-            filaCupon.className = "linea-desglose";
-            filaCupon.innerHTML = `<span>Descuento aplicado</span><span class="text-verde">-${formatoMoneda(descuentoTotal)}</span>`;
-            contenedorDesglose.appendChild(filaCupon);
-        }
-
-        const baseSinImpuesto = subtotalBoletos + totalCargos - descuentoTotal;
-        const montoItbms = Math.round(baseSinImpuesto * TARIFA.itbmsRatio);
-        const montoTotalFinal = baseSinImpuesto + montoItbms;
-
-        const filaSubtotal = document.createElement("div");
-        filaSubtotal.className = "linea-desglose";
-        filaSubtotal.innerHTML = `<span>Subtotal</span><span>${formatoMoneda(baseSinImpuesto)}</span>`;
-        contenedorDesglose.appendChild(filaSubtotal);
-
-        const filaItbms = document.createElement("div");
-        filaItbms.className = "linea-desglose";
-        filaItbms.innerHTML = `<span>ITBMS 7%</span><span>${formatoMoneda(montoItbms)}</span>`;
-        contenedorDesglose.appendChild(filaItbms);
-
-        setTexto("cantidad-asientos-txt", `x${totalBoletosConteo} ASIENTO${totalBoletosConteo > 1 ? 'S' : ''} RESERVADO${totalBoletosConteo > 1 ? 'S' : ''}`);
-        setTexto("tk-total", formatoMoneda(montoTotalFinal));
-        setTexto("total-sticky", formatoMoneda(montoTotalFinal));
+    // Muestra/oculta la línea verde del cupón dentro del ticket negro.
+    function alternarFilaCupon(visible) {
+        const filaCupon = document.getElementById("tr-cupon");
+        if (filaCupon) filaCupon.classList.toggle("fila-cupon-oculta", !visible);
     }
 
-    renderTicket();
+    // Aplica los montos calculados por el servidor (validar/quitar cupón).
+    function aplicarTotales(totales) {
+        if (!totales) return;
+        setTexto("tk-cargo", formatoMoneda(totales.cargo));
+        setTexto("tk-descuento", "-" + formatoMoneda(totales.descuento));
+        setTexto("tk-subtotal", formatoMoneda(totales.subtotal));
+        setTexto("tk-itbms", formatoMoneda(totales.itbms));
+        setTexto("tk-total", formatoMoneda(totales.total));
+        setTexto("total-sticky", formatoMoneda(totales.total));
+
+        // La línea "Descuento aplicado" se ve solo mientras haya descuento.
+        alternarFilaCupon(Number(totales.descuento) > 0);
+    }
+
+    // Si la sesión ya traía un cupón aplicado, el ticket se refleja igual.
+    if (cuponAplicado) {
+        const btnAplicar = document.getElementById("btn-aplicar-cupon");
+        const inputCupon = document.getElementById("codigo-cupon");
+        if (btnAplicar) { btnAplicar.classList.add("btn-aplicado"); btnAplicar.textContent = "Quitar"; }
+        if (inputCupon) { inputCupon.value = ORDEN.cupon; inputCupon.readOnly = true; }
+        setTexto("tk-descuento-label", "Descuento aplicado");
+        alternarFilaCupon(true);
+    }
 
     /* =====================================================
-       2. TEMPORIZADOR (07:00 / 420 seg)
+       1. TEMPORIZADOR (07:00 / 420 seg)
        ===================================================== */
-    let tiempoRestante = 420; 
+    let tiempoRestante = 420;
     const displayTimer = document.getElementById("timer");
     const bannerTimer = document.getElementById("banner-timer");
     const mensajeTimer = document.getElementById("timer-mensaje");
@@ -108,16 +71,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (bannerTimer) bannerTimer.classList.add("expirado");
                 if (mensajeTimer) mensajeTimer.innerHTML = "Tu tiempo de reserva ha expirado. <strong>Redirigiendo a asientos...</strong>";
                 if (btnPagar) btnPagar.disabled = true;
-                
+
                 setTimeout(() => {
-                    window.location.href = "reserva.html";
+                    window.location.href = "reserva.php?exhibicion_id=" + (ORDEN.exhibicion_id || "");
                 }, 2500);
             }
         }, 1000);
     }
 
     /* =====================================================
-       3. CONMUTADOR TARJETA / YAPPY
+       2. CONMUTADOR TARJETA / YAPPY
        ===================================================== */
     const opcionTarjeta = document.getElementById("opcion-tarjeta");
     const opcionYappy = document.getElementById("opcion-yappy");
@@ -130,10 +93,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const esTarjeta = radioTarjeta.checked;
         opcionTarjeta.classList.toggle("activa", esTarjeta);
         opcionYappy.classList.toggle("activa", !esTarjeta);
-        
+
         panelTarjeta.classList.toggle("oculto", !esTarjeta);
         panelYappy.classList.toggle("oculto", esTarjeta);
-        
+
         panelTarjeta.querySelectorAll("input").forEach(i => i.required = esTarjeta);
         panelYappy.querySelectorAll("input").forEach(i => i.required = !esTarjeta);
     }
@@ -145,7 +108,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =====================================================
-       4. PANELES EN FLUJO (Cupón y Facturación)
+       3. PANELES EN FLUJO (Cupón y Facturación)
        ===================================================== */
     const btnCupon = document.getElementById("btn-cupon");
     const btnFacturacion = document.getElementById("btn-facturacion");
@@ -157,7 +120,7 @@ document.addEventListener("DOMContentLoaded", () => {
             panelInactivo.classList.add("oculto");
             if (btnInactivo) btnInactivo.classList.remove("activa");
         }
-        
+
         if (panelActivo && btnActivo) {
             const estaOculto = panelActivo.classList.contains("oculto");
             if (estaOculto) {
@@ -178,7 +141,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =====================================================
-       5. VALIDACIÓN DE CUPÓN
+       4. VALIDACIÓN DE CUPÓN (real, contra /api/compra.php)
        ===================================================== */
     const btnAplicarCupon = document.getElementById("btn-aplicar-cupon");
     const inputCupon = document.getElementById("codigo-cupon");
@@ -197,13 +160,63 @@ document.addEventListener("DOMContentLoaded", () => {
         btnAplicarCupon.classList.remove("btn-rojo-equis", "btn-aplicado");
         btnAplicarCupon.textContent = "Aplicar";
         cuponAplicado = false;
-        renderTicket();
+        setTexto("tk-descuento-label", "Descuento aplicado");
+        aplicarTotales(ORDEN.totalesBase);
+    }
+
+    async function quitarCupon() {
+        try {
+            const respuesta = await fetch("api/compra.php?accion=quitar-cupon", { method: "POST" });
+            const datos = await respuesta.json();
+
+            if (datos.ok) {
+                reiniciarCupon();
+                aplicarTotales(datos.totales);
+                return;
+            }
+            if (datos.redirigir) { window.location.href = datos.redirigir; return; }
+            mostrarMensajeCupon(datos.mensaje || "No se pudo quitar el cupón.", "error");
+        } catch (error) {
+            mostrarMensajeCupon("Sin conexión con el servidor. Verifica que XAMPP esté activo.", "error");
+        }
+    }
+
+    async function aplicarCupon(codigo) {
+        try {
+            const respuesta = await fetch("api/compra.php?accion=validar-cupon&codigo=" + encodeURIComponent(codigo));
+            const datos = await respuesta.json();
+
+            if (datos.ok) {
+                cuponAplicado = true;
+                inputCupon.readOnly = true;
+                btnAplicarCupon.classList.remove("btn-rojo-equis");
+                btnAplicarCupon.classList.add("btn-aplicado");
+                btnAplicarCupon.textContent = "Quitar";
+                mostrarMensajeCupon(datos.mensaje || "¡Cupón aplicado con éxito!", "exito");
+                setTexto("tk-descuento-label", "Descuento aplicado");
+                aplicarTotales(datos.totales);
+                return;
+            }
+
+            if (datos.redirigir) { window.location.href = datos.redirigir; return; }
+            btnAplicarCupon.classList.remove("btn-aplicado");
+            btnAplicarCupon.classList.add("btn-rojo-equis");
+            btnAplicarCupon.textContent = "✕";
+            mostrarMensajeCupon(datos.mensaje || "El código de cupón no es válido o ha expirado.", "error");
+        } catch (error) {
+            mostrarMensajeCupon("Sin conexión con el servidor. Verifica que XAMPP esté activo.", "error");
+        }
     }
 
     if (btnAplicarCupon && inputCupon) {
         btnAplicarCupon.addEventListener("click", () => {
             if (cuponAplicado || btnAplicarCupon.classList.contains("btn-rojo-equis")) {
-                reiniciarCupon();
+                if (cuponAplicado) quitarCupon();
+                else {
+                    btnAplicarCupon.classList.remove("btn-rojo-equis");
+                    btnAplicarCupon.textContent = "Aplicar";
+                    msgFeedbackCupon.classList.add("oculto");
+                }
                 return;
             }
 
@@ -213,18 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            if (codigo === TARIFA.cuponValido) {
-                cuponAplicado = true;
-                inputCupon.readOnly = true;
-                btnAplicarCupon.classList.add("btn-aplicado");
-                btnAplicarCupon.textContent = "Quitar";
-                mostrarMensajeCupon("¡Cupón aplicado con éxito!", "exito");
-                renderTicket();
-            } else {
-                btnAplicarCupon.classList.add("btn-rojo-equis");
-                btnAplicarCupon.textContent = "✕";
-                mostrarMensajeCupon("El código de cupón no es válido o ha expirado.", "error");
-            }
+            aplicarCupon(codigo);
         });
 
         inputCupon.addEventListener("keydown", (e) => {
@@ -241,7 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =====================================================
-       6. MÁSCARAS DE ENTRADA
+       5. MÁSCARAS DE ENTRADA
        ===================================================== */
     const soloDigitos = (valor) => valor.replace(/\D/g, "");
 
@@ -249,6 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inputTarjeta) {
         inputTarjeta.addEventListener("input", () => {
             inputTarjeta.value = soloDigitos(inputTarjeta.value).slice(0, 16).replace(/(.{4})/g, "$1 ").trim();
+            limpiarErrorPago();
         });
     }
 
@@ -257,23 +260,143 @@ document.addEventListener("DOMContentLoaded", () => {
         inputVencimiento.addEventListener("input", () => {
             const d = soloDigitos(inputVencimiento.value).slice(0, 4);
             inputVencimiento.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+            limpiarErrorPago();
         });
     }
 
     ["cvv", "numero-yappy", "dv"].forEach((id) => {
         const input = document.getElementById(id);
-        if (input) input.addEventListener("input", () => { input.value = soloDigitos(input.value); });
+        if (input) input.addEventListener("input", () => {
+            input.value = soloDigitos(input.value);
+            limpiarErrorPago();
+        });
     });
 
     /* =====================================================
-       7. ENVÍO DEL FORMULARIO
+       5b. VALIDACIÓN ESTRICTA (espejo de api/compra.php)
+       ===================================================== */
+    const cajaErrorPago = document.getElementById("error-pago");
+
+    function mostrarErrorPago(mensaje) {
+        if (!cajaErrorPago) { alert(mensaje); return; }
+        cajaErrorPago.textContent = mensaje;
+        cajaErrorPago.classList.remove("oculto");
+    }
+
+    function limpiarErrorPago() {
+        if (cajaErrorPago) {
+            cajaErrorPago.textContent = "";
+            cajaErrorPago.classList.add("oculto");
+        }
+    }
+
+    // Algoritmo de Luhn: comprueba el dígito de control de la tarjeta.
+    function algoritmoLuhn(numero) {
+        let suma = 0;
+        let doble = false;
+        for (let i = numero.length - 1; i >= 0; i--) {
+            let digito = Number(numero.charAt(i));
+            if (doble) {
+                digito *= 2;
+                if (digito > 9) digito -= 9;
+            }
+            suma += digito;
+            doble = !doble;
+        }
+        return suma % 10 === 0;
+    }
+
+    // Vencimiento MM/AA: mes 01-12 y tarjeta aún no vencida.
+    function vencimientoValido(valor) {
+        const partes = /^(\d{2})\/(\d{2})$/.exec(String(valor).trim());
+        if (!partes) return false;
+        const mes = Number(partes[1]);
+        if (mes < 1 || mes > 12) return false;
+        const vencida = new Date(2000 + Number(partes[2]), mes, 1); // primer día del mes siguiente
+        return vencida.getTime() > Date.now();
+    }
+
+    // Devuelve el mensaje de error o null cuando la forma de pago es válida.
+    function errorFormaPago(esYappy) {
+        if (esYappy) {
+            const celular = soloDigitos(document.getElementById("numero-yappy")?.value || "");
+            return /^6\d{7}$/.test(celular)
+                ? null
+                : "Ingresa un número celular Yappy válido de Panamá (8 dígitos empezando con 6).";
+        }
+
+        const numero = soloDigitos(document.getElementById("numero-tarjeta")?.value || "");
+        if (numero.length < 15 || numero.length > 16) {
+            return "Ingresa un número de tarjeta válido (15 o 16 dígitos).";
+        }
+        if (!algoritmoLuhn(numero)) {
+            return "El número de tarjeta no es válido: revisa el dígito de control (Algoritmo de Luhn).";
+        }
+        if (!vencimientoValido(document.getElementById("vencimiento")?.value || "")) {
+            return "Ingresa una fecha de vencimiento válida (MM/AA) sin vencer.";
+        }
+        const cvv = soloDigitos(document.getElementById("cvv")?.value || "");
+        if (cvv.length < 3 || cvv.length > 4) {
+            return "Ingresa un código de seguridad (CVV) de 3 o 4 dígitos.";
+        }
+        return null;
+    }
+
+    /* =====================================================
+       6. ENVÍO DEL FORMULARIO (confirmación real)
        ===================================================== */
     const formPago = document.getElementById("form-pago");
     if (formPago) {
-        formPago.addEventListener("submit", (e) => {
+        formPago.addEventListener("submit", async (e) => {
             e.preventDefault();
+
+            const esYappy = document.getElementById("radio-yappy")?.checked;
+
+            // Reglas estrictas antes de tocar el botón: si algo falla, el usuario
+            // corrige en el mismo formulario y el botón sigue habilitado.
+            const errorValidacion = errorFormaPago(esYappy);
+            if (errorValidacion) {
+                mostrarErrorPago(errorValidacion);
+                return;
+            }
+            limpiarErrorPago();
+
             if (btnPagar) { btnPagar.textContent = "PROCESANDO..."; btnPagar.disabled = true; }
-            setTimeout(() => { window.location.href = "confirmar.html"; }, 1200);
+
+            // El número completo viaja solo para validarlo en el servidor; la
+            // confirmación conserva únicamente los últimos 4 dígitos.
+            const numero = esYappy
+                ? soloDigitos(document.getElementById("numero-yappy")?.value || "")
+                : soloDigitos(document.getElementById("numero-tarjeta")?.value || "");
+
+            try {
+                const respuesta = await fetch("api/compra.php?accion=confirmar", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        metodo: esYappy ? "yappy" : "tarjeta",
+                        numero,
+                        vencimiento: (document.getElementById("vencimiento")?.value || "").trim(),
+                        cvv: soloDigitos(document.getElementById("cvv")?.value || ""),
+                        nombre: (document.getElementById("nombre")?.value || "").trim(),
+                        apellido: (document.getElementById("apellido")?.value || "").trim(),
+                        email: (document.getElementById("email")?.value || "").trim()
+                    })
+                });
+                const datos = await respuesta.json();
+
+                if (datos.ok) {
+                    window.location.href = datos.redirigir || "confirmar.php";
+                    return;
+                }
+
+                alert(datos.mensaje || "No se pudo procesar el pago.");
+                if (datos.redirigir) { window.location.href = datos.redirigir; return; }
+            } catch (error) {
+                alert("Sin conexión con el servidor. Verifica que XAMPP esté activo.");
+            }
+
+            if (btnPagar) { btnPagar.textContent = "CONFIRMAR Y PAGAR"; btnPagar.disabled = false; }
         });
     }
 });

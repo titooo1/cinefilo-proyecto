@@ -89,12 +89,12 @@
   
   /* Línea ultrafina de 1px */
   border-bottom: 1px solid transparent !important; 
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, border-color 0.2s ease;
 }
 
 .boton-pestana.activo {
   color: #ffffff;
-  border-bottom: 1px solid var(--color-naranja-cinefilo) !important;
+  border-bottom: 1px solid var(--color-acento) !important;
 }
 
 /* ==========================================
@@ -194,5 +194,5 @@
 /* Efecto Hover */
 .enlace-pelicula:hover .info-pelicula h3,
 .enlace-pelicula:hover .datos-meta {
-  color: var(--color-naranja-cinefilo);
+  color: var(--color-acento);
 }

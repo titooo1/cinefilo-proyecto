@@ -4,17 +4,15 @@ document.addEventListener("DOMContentLoaded", () => {
        0. CONFIGURACIÓN (todo lo que puedes editar está aquí)
        ===================================================== */
 
-    // Claves de localStorage (datos de demostración: en producción vienen del backend)
+    // Claves de localStorage: solo gamificación local (premios y avatar
+    // como respaldo). El saldo, historial y datos de cuenta viven en MySQL.
     const CLAVES = {
-        usuario: "cinefilo_usuario",
-        puntos: "cinefilo_puntos",
         avatar: "cinefilo_avatar",
-        premios: "cinefilo_premios",
-        historial: "cinefilo_historial"
+        premios: "cinefilo_premios"
     };
 
-    const USUARIO_DEMO = { nombre: "Ernesto Botacio", email: "usuario@correo.com", desde: "Oct 2026" };
-    const PUNTOS_DEMO = 340;  // saldo inicial de demostración (igual que en confirmar.js)
+    // Datos reales inyectados por perfil.php en window.CINEFILO_PERFIL
+    const SERVIDOR = window.CINEFILO_PERFIL || {};
     const MAX_PUNTOS = 900;   // meta final de la barra de progreso
 
     // Los 6 personajes. Pon tus imágenes en assets/img/avatares/ con estos nombres
@@ -69,16 +67,17 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        2. ESTADO
        ===================================================== */
-    const usuario = Object.assign({}, USUARIO_DEMO, leer(CLAVES.usuario, {}));
+    const usuario = {
+        nombre: SERVIDOR.nombre || "Cliente CINEFILO",
+        email: SERVIDOR.email || "",
+        desde: SERVIDOR.desde || ""
+    };
 
-    // Si nunca se guardó saldo, se siembra el de demostración para que coincida con confirmar.js
-    let puntos = Number(leer(CLAVES.puntos, null));
-    if (!Number.isFinite(puntos) || localStorage.getItem(CLAVES.puntos) === null) {
-        puntos = PUNTOS_DEMO;
-        guardar(CLAVES.puntos, puntos);
-    }
+    // Saldo y actividad: fuente única = servidor (/api/cinepoints.php)
+    let puntos = Number.isFinite(Number(SERVIDOR.puntos)) ? Number(SERVIDOR.puntos) : 0;
+    let historialCompras = Array.isArray(SERVIDOR.historial) ? SERVIDOR.historial : [];
 
-    let avatarId = leer(CLAVES.avatar, null);
+    let avatarId = SERVIDOR.avatar || leer(CLAVES.avatar, null);
     let reclamados = leer(CLAVES.premios, {}); // { idPremio: "codigo" }
 
     /* =====================================================
@@ -178,9 +177,19 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Persiste el personaje elegido en la cuenta (perfil.php exige sesión)
+    function guardarAvatarEnServidor(id) {
+        fetch("api/auth.php?accion=avatar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id })
+        }).catch(() => { /* sin conexión: queda el respaldo local */ });
+    }
+
     function elegirAvatar(avatar) {
         avatarId = avatar.id;
         guardar(CLAVES.avatar, avatarId);
+        guardarAvatarEnServidor(avatarId);
         pintarUsuario();
         dialogo.close();
         toast(`Ahora eres ${avatar.nombre}`);
@@ -364,7 +373,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function pintarActividad() {
         const lista = $("lista-actividad");
         const vacia = $("actividad-vacia");
-        const historial = leer(CLAVES.historial, []);
+        const historial = historialCompras;
         lista.textContent = "";
 
         if (!Array.isArray(historial) || historial.length === 0) {
@@ -391,11 +400,39 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =====================================================
-       9. ARRANQUE
+       9. REFRESCO DE CINEPOINTS (/api/cinepoints.php)
+       ===================================================== */
+    async function cargarCinepoints() {
+        try {
+            const respuesta = await fetch("api/cinepoints.php");
+            const datos = await respuesta.json();
+            if (!datos.ok) return;
+
+            const puntosServidor = Number(datos.puntos) || 0;
+            if (puntosServidor !== puntos) {
+                puntos = puntosServidor;
+                pintarPuntos();
+            }
+
+            historialCompras = Array.isArray(datos.historial) ? datos.historial : [];
+            pintarActividad();
+
+            if (datos.desde && datos.desde !== usuario.desde) {
+                usuario.desde = datos.desde;
+                pintarUsuario();
+            }
+        } catch (error) {
+            // Sin conexión se mantienen los datos inyectados por perfil.php.
+        }
+    }
+
+    /* =====================================================
+       10. ARRANQUE
        ===================================================== */
     construirOpciones();
     pintarUsuario();
     pintarPuntos();
     pintarPremios();
     pintarActividad();
+    cargarCinepoints();
 });

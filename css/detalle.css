@@ -66,7 +66,7 @@
 }
 
 .separador-naranja {
-  color: var(--color-naranja-cinefilo);
+  color: var(--color-acento);
   font-weight: 400;
   margin: 0 0.4rem;
 }
@@ -111,11 +111,12 @@
   margin-top: 4.2rem; 
 }
 
-/* Botón IR A RESERVAR al nivel de la línea morada */
+/* Botón IR A RESERVAR al nivel de la línea morada: texto blanco sobre azul rey
+   (6.70:1) y hover en azul rey oscuro, para que el contraste no dependa del cian. */
 .btn-ir-reservar {
   width: 100%;
   height: 42px; /* Mismo alto que la fila .etiquetas-meta */
-  background-color: var(--color-naranja-cinefilo);
+  background-color: #1d4ed8;
   color: #ffffff;
   border: none;
   font-size: 0.9rem;
@@ -129,7 +130,7 @@
 }
 
 .btn-ir-reservar:hover {
-  background-color: #c2410c;
+  background-color: #1e40af;
 }
 
 .btn-ir-reservar:active {
@@ -202,13 +203,13 @@
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .btn-opcion:hover { border-color: var(--color-mutado); }
 .btn-opcion.seleccionado {
-  border-color: var(--color-naranja-cinefilo) !important;
-  background-color: rgba(234, 88, 12, 0.1);
+  border-color: var(--color-acento) !important;
+  background-color: rgba(56, 189, 248, 0.12);
   color: #ffffff;
 }
 
@@ -226,7 +227,7 @@
 .btn-icono-calendario {
   background-color: var(--bg-campo);
   border: 1px solid var(--color-borde);
-  color: var(--color-naranja-cinefilo);
+  color: var(--color-acento);
   padding: 0.65rem 0.8rem;
   border-radius: 4px;
   cursor: pointer;
@@ -277,6 +278,21 @@
   color: #ffffff;
 }
 
+/* Etiquetas de proyección/audio bajo el nombre del cine: las que coinciden con
+   la selección actual se muestran en blanco, en negrita y subrayadas en cian
+   (js/detalle.js alterna la clase .activa); el resto queda en gris tenue. */
+.etiqueta-formato {
+  color: var(--color-mutado);
+  transition: color 0.2s ease;
+}
+
+.etiqueta-formato.activa {
+  color: #ffffff;
+  font-weight: 700;
+  border-bottom: 2px solid var(--color-acento);
+  padding-bottom: 2px;
+}
+
 .icono-camara {
   width: 20px;
   height: 20px;
@@ -291,7 +307,8 @@
   margin-bottom: 1.2rem;
 }
 
-.grupo-horas { display: flex; gap: 1rem; }
+/* Envuelve con muchos horarios: evita desbordes que disparen scroll horizontal. */
+.grupo-horas { display: flex; flex-wrap: wrap; gap: 1rem; }
 
 .btn-hora {
   background-color: var(--bg-campo);
@@ -302,7 +319,9 @@
   text-decoration: none;
   font-weight: 600;
   font-size: 0.95rem;
-  transition: all 0.2s ease;
+  /* Ahora es <button>: conserva el puntero que traía el antiguo <a>. */
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-hora:hover {

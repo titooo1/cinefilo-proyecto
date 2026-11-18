@@ -13,9 +13,10 @@ body.body-confirmacion {
   --tenue: #64748b;
   --borde: #cbd5e1;
   --marino: #03122e;
-  --naranja: var(--color-naranja-cinefilo, #ea580c);
+  /* Acento frío sobre fondo blanco (sustituye al naranja #ea580c). */
+  --acento: #1d4ed8;
   --verde: #16a34a;
-  --azul-cinefilo: #2563eb;
+  --azul-cinefilo: #1d4ed8;
   --azul-boton-imprimir: #1d4ed8;
   --azul-boton-imprimir-hover: #1e40af;
 
@@ -32,9 +33,9 @@ body.body-confirmacion {
    1. HEADER PERSISTENTE
    ===================================================== */
 .header-reserva {
-  background-color: #03122e;
+  background-color: #020919;
   padding: 1.1rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
   position: relative;
   z-index: 10;
 }
@@ -58,7 +59,8 @@ body.body-confirmacion {
 }
 
 .paso-item { color: #94a3b8; text-decoration: none; }
-.paso-item.activo { color: var(--naranja); font-weight: 700; }
+/* Paso activo: sobre el header marino (cian 8.68:1). */
+.paso-item.activo { color: #38bdf8; font-weight: 700; }
 .flecha { color: #64748b; font-size: 0.8rem; }
 
 /* =====================================================
@@ -472,7 +474,7 @@ body.body-confirmacion {
     color: #03122e;
   }
 
-  .marca-impresion span { color: #ea580c; }
+  .marca-impresion span { color: var(--acento); }
 
   .nota-impresion {
     margin-top: 2rem !important;

@@ -1,3 +1,19 @@
+<?php
+/**
+ * VISTA: Acceso y registro (login + creación de cuenta).
+ * El envío lo gestiona js/registro.js con fetch() hacia /api/auth.php.
+ */
+require_once __DIR__ . '/php/sesion.php';
+require_once __DIR__ . '/php/logica.php';
+
+// Si ya hay sesión, no tiene sentido mostrar el formulario de acceso.
+if (usuarioSesion() !== null) {
+    header('Location: ' . destinoSeguro($_GET['redirigir'] ?? null, 'perfil.php'));
+    exit;
+}
+
+$mostrarIconoUsuario = false;
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5,17 +21,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CINEFILO - Acceso y Registro</title>
   <!-- Hojas de estilo sincronizadas -->
-  <link rel="stylesheet" href="css/main.css">
-  <link rel="stylesheet" href="css/formulario.css">
+  <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
+  <link rel="stylesheet" href="css/formulario.css?v=<?= filemtime(__DIR__ . '/css/formulario.css') ?>">
 </head>
 <body class="cuerpo-auth">
 
   <!-- Solo el logo regresa a la cartelera; sin botones flotantes en el header -->
-  <header class="barra-navegacion">
-    <div class="contenedor-nav">
-      <a href="index.html" class="logo">CINE<span>FILO</span></a>
-    </div>
-  </header>
+  <?php require __DIR__ . '/php/header.php'; ?>
 
   <main class="contenedor-autenticacion">
 
@@ -25,7 +37,7 @@
       <p class="subtitulo-auth">Inicia sesión o crea una cuenta</p>
 
       <!-- El envío se gestiona en Frontend desde js/registro.js -->
-      <form id="formulario-ingreso" class="formulario-auth" method="POST">
+      <form id="formulario-ingreso" class="formulario-auth" method="POST" autocomplete="off">
         <div class="campo-con-icono">
           <span class="icono-campo">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -43,14 +55,17 @@
               <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
           </span>
-          <input type="password" id="clave-ingreso" name="clave" required class="campo-texto" placeholder="Contraseña" autocomplete="current-password">
+          <input type="password" id="clave-ingreso" name="clave" required class="campo-texto" placeholder="Contraseña" autocomplete="new-password">
         </div>
 
         <button type="submit" class="boton-auth primario">Iniciar sesión</button>
+
+        <!-- Error de acceso dentro del formulario, justo bajo el botón (texto rojo, sin caja) -->
+        <p class="error-formulario" id="error-ingreso" role="alert" aria-live="assertive"></p>
       </form>
 
       <!-- Acceso secundario dentro de la tarjeta -->
-      <a href="index.html" class="boton-auth invitado">Continuar como invitado</a>
+      <a href="index.php" class="boton-auth invitado">Continuar como invitado</a>
 
       <!-- Conmutación a la creación de cuenta mediante enlace estilizado al pie -->
       <button type="button" class="enlace-auth" id="btn-mostrar-registro">¿No tienes cuenta? Crear una cuenta</button>
@@ -61,7 +76,7 @@
       <h2 class="titulo-vista">Crear una cuenta</h2>
 
       <!-- El envío se gestiona en Frontend desde js/registro.js -->
-      <form id="formulario-registro" class="formulario-auth" method="POST">
+      <form id="formulario-registro" class="formulario-auth" method="POST" autocomplete="off">
         <div class="grupo-campo">
           <label for="nombre-registro">Nombre completo <span class="asterisco">*</span></label>
           <input type="text" id="nombre-registro" name="nombre" required class="campo-texto" placeholder="Juan Pérez" autocomplete="name">
@@ -99,6 +114,6 @@
 
   </main>
 
-  <script src="js/registro.js"></script>
+  <script src="js/registro.js?v=<?= filemtime(__DIR__ . '/js/registro.js') ?>"></script>
 </body>
 </html>

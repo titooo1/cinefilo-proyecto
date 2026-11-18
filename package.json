@@ -1,0 +1,26 @@
+{
+  "name": "cinefi",
+  "version": "1.0.0",
+  "description": "**CINEFILO** Es una aplicación web interactiva diseñada para ofrecer a los usuarios una experiencia fluida al consultar la cartelera de cine, explorar detalles de películas, seleccionar funciones y realizar la reserva de boletos y asientos en tiempo real.",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/titooo1/cinefilo-proyecto.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/titooo1/cinefilo-proyecto/issues"
+  },
+  "homepage": "https://github.com/titooo1/cinefilo-proyecto#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6"
+  }
+}

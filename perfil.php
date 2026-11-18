@@ -1,21 +1,53 @@
+<?php
+/**
+ * VISTA: Perfil del usuario (CinePoints, premios, actividad, avatar).
+ * Exige sesión iniciada. El markup es idéntico a perfil.html; los datos
+ * dinámicos se pintan con js/perfil.js desde window.CINEFILO_PERFIL
+ * y se refrescan con fetch() a /api/cinepoints.php.
+ */
+require_once __DIR__ . '/php/sesion.php';
+require_once __DIR__ . '/php/consultas.php';
+require_once __DIR__ . '/php/logica.php';
+
+exigirSesionVista('perfil.php');
+
+$usuario = usuarioSesion();
+$cliente = obtenerCliente((int) $usuario['id']);
+if ($cliente === null) {
+    cerrarSesionUsuario();
+    header('Location: registro.php?mode=login');
+    exit;
+}
+
+$desde = date('M Y', strtotime($cliente['fecha_registro']));
+
+$perfilDatos = [
+    'nombre'    => $cliente['nombre'],
+    'email'     => $cliente['correo'],
+    'desde'     => $desde,
+    'avatar'    => $cliente['avatar'],
+    'puntos'    => (int) $cliente['puntos_saldo'],
+    'historial' => historialDelCliente((int) $usuario['id']),
+];
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CINEFILO - Mi perfil</title>
-    <link rel="stylesheet" href="css/main.css">
-    <link rel="stylesheet" href="css/perfil.css">
+    <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
+    <link rel="stylesheet" href="css/perfil.css?v=<?= filemtime(__DIR__ . '/css/perfil.css') ?>">
 </head>
 <body class="body-perfil">
 
     <!-- HEADER DEL PROYECTO -->
     <header class="header-reserva">
         <div class="contenedor-nav-reserva">
-            <a href="index.html" class="logo">CINE<span>FILO</span></a>
+            <a href="index.php" class="logo">CINE<span>FILO</span></a>
             <nav class="nav-perfil" aria-label="Navegación principal">
-                <a href="index.html" class="paso-item">CARTELERA</a>
-                <a href="perfil.html" class="paso-item activo" aria-current="page">MI PERFIL</a>
+                <a href="index.php" class="paso-item">CARTELERA</a>
+                <a href="perfil.php" class="paso-item activo" aria-current="page">MI PERFIL</a>
             </nav>
         </div>
     </header>
@@ -35,13 +67,13 @@
 
             <div class="perfil-datos">
                 <p class="perfil-saludo">Tu cuenta</p>
-                <h1 id="perfil-nombre">Ernesto Botacio</h1>
-                <p class="perfil-email" id="perfil-email">usuario@correo.com</p>
-                <p class="perfil-meta">Miembro desde <strong id="perfil-desde">Oct 2026</strong></p>
+                <h1 id="perfil-nombre"><?= htmlspecialchars($cliente['nombre']) ?></h1>
+                <p class="perfil-email" id="perfil-email"><?= htmlspecialchars($cliente['correo']) ?></p>
+                <p class="perfil-meta">Miembro desde <strong id="perfil-desde"><?= htmlspecialchars($desde) ?></strong></p>
             </div>
 
             <!-- Botón de Cerrar Sesión (<button> evita que el navegador muestre la URL abajo a la izquierda) -->
-            <button type="button" class="btn-subtle-outline link-salir" id="btn-cerrar-sesion" aria-label="Cerrar sesión" onclick="window.location.href='index.html'">
+            <button type="button" class="btn-subtle-outline link-salir" id="btn-cerrar-sesion" aria-label="Cerrar sesión" onclick="window.location.href='api/auth.php?action=logout'">
                 <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
                 <span>Cerrar sesión</span>
             </button>
@@ -57,11 +89,11 @@
                 <!-- Saldo y progreso -->
                 <div class="puntos-saldo">
                     <div class="saldo-numero">
-                        <span id="saldo-puntos">0</span><span class="saldo-unidad">pts</span>
+                        <span id="saldo-puntos"><?= (int) $cliente['puntos_saldo'] ?></span><span class="saldo-unidad">pts</span>
                     </div>
                     <p class="saldo-meta" id="saldo-meta"></p>
 
-                    <div class="progreso" id="progreso" role="progressbar" aria-label="Progreso de CinePoints" aria-valuemin="0" aria-valuemax="900" aria-valuenow="0">
+                    <div class="progreso" id="progreso" role="progressbar" aria-label="Progreso de CinePoints" aria-valuemin="0" aria-valuemax="900" aria-valuenow="<?= min((int) $cliente['puntos_saldo'], 900) ?>">
                         <div class="progreso-pista">
                             <div class="progreso-barra"><div class="progreso-relleno" id="progreso-relleno"></div></div>
                             <ol class="progreso-hitos" id="progreso-hitos"></ol>
@@ -112,7 +144,7 @@
             <div class="dialogo-cabecera">
                 <h2 id="titulo-dialogo">Elige tu personaje</h2>
                 <button type="button" class="dialogo-cerrar" id="cerrar-dialogo" aria-label="Cerrar">
-                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
             </div>
             <p class="dialogo-sub">Será tu foto de perfil en Cinefilo.</p>
@@ -123,6 +155,8 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="confeti-capa" id="confeti-capa" aria-hidden="true"></div>
 
-    <script src="js/perfil.js"></script>
+    <script>window.CINEFILO_PERFIL = <?= json_encode($perfilDatos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+    <script src="js/perfil.js?v=<?= filemtime(__DIR__ . '/js/perfil.js') ?>"></script>
+    <?php require __DIR__ . '/php/enlaces.php'; ?>
 </body>
 </html>

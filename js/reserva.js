@@ -1,4 +1,27 @@
-const PRECIOS = { adulto: 6.50, nino: 5.25, tercera: 3.25, discap: 3.25 };
+// Selección de entradas y asientos. Precios, sala y asientos reales llegan
+// embebidos en #datos-reserva (los genera reserva.php desde MySQL); la orden
+// se valida y guarda en el servidor con fetch() a /api/orden.php.
+
+let DATOS = {
+  exhibicion: { id: 0, pelicula_id: 0, sala: '' },
+  autenticado: false,
+  precios: { adulto: 0, nino: 0, tercera: 0, discap: 0 },
+  cargoServicio: 0.4,
+  asientos: []
+};
+
+try {
+  const nodoDatos = document.getElementById('datos-reserva');
+  if (nodoDatos) DATOS = JSON.parse(nodoDatos.textContent);
+} catch (error) {
+  console.warn('No se pudieron leer los datos de la reserva.');
+}
+
+// Con sesión activa jamás se vuelve a preguntar por el modal de invitado:
+// al continuar se va directo a pago.php (la orden la redirige el servidor).
+if (DATOS.autenticado) cerrarModalInvitado();
+
+const PRECIOS = DATOS.precios;
 const cantidades = { adulto: 0, nino: 0, tercera: 0, discap: 0 };
 
 const ICONO_ACOMPANANTE = `
@@ -80,11 +103,11 @@ function actualizarResumenTotales() {
 function avanzarAAsientos() {
   if (pasoActual === 1) {
     if (totalBoletosComprados === 0) return;
-    
+
     pasoActual = 2;
     document.getElementById('paso-1').classList.add('oculto');
     document.getElementById('paso-2').classList.remove('oculto');
-    
+
     document.getElementById('paso-hdr-1').classList.remove('activo');
     document.getElementById('paso-hdr-2').classList.add('activo');
     document.getElementById('texto-regresar').textContent = 'VOLVER';
@@ -96,43 +119,34 @@ function avanzarAAsientos() {
     if (asientosSeleccionados.length < totalBoletosComprados) return;
 
     guardarOrdenEnSesion();
-    window.location.href = 'pago.html';
   }
 }
 
-function guardarOrdenEnSesion() {
-  const CARGO_SERVICIO = 0.40;
-
-  let subtotal = 0;
-  for (let tipo in cantidades) {
-    subtotal += cantidades[tipo] * PRECIOS[tipo];
-  }
-
-  const totalServicio = totalBoletosComprados * CARGO_SERVICIO;
-
-  const obtenerTexto = (id, respaldo) => {
-    const elemento = document.getElementById(id);
-    return elemento ? elemento.textContent.trim() : respaldo;
-  };
-
-  const orden = {
-    pelicula: obtenerTexto('reserva-titulo-pelicula', 'Película'),
-    cineSala: obtenerTexto('reserva-cine-sala', 'CINEFILO'),
-    fechaHora: obtenerTexto('reserva-fecha-hora', 'Por confirmar'),
-    clasificacion: obtenerTexto('reserva-clasificacion', 'Clasificación no disponible'),
-    cantidades: { ...cantidades },
-    totalBoletos: totalBoletosComprados,
-    asientos: [...asientosSeleccionados],
-    cargoServicioUnitario: CARGO_SERVICIO,
-    subtotal: subtotal,
-    totalServicio: totalServicio,
-    total: subtotal + totalServicio
-  };
-
+// Valida boletos + asientos contra la base de datos y guarda la orden
+// en la sesión PHP del servidor. En éxito, navega a la pasarela de pago.
+async function guardarOrdenEnSesion() {
   try {
-    sessionStorage.setItem('ordenCinefilo', JSON.stringify(orden));
+    const respuesta = await fetch('api/orden.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        exhibicion_id: DATOS.exhibicion.id,
+        cantidades: { ...cantidades },
+        asientos: [...asientosSeleccionados]
+      })
+    });
+    const datos = await respuesta.json();
+
+    if (datos.ok) {
+      window.location.href = datos.redirigir || 'pago.php';
+      return;
+    }
+
+    alert(datos.mensaje || 'No se pudo continuar con la compra.');
+    // 409 = algún asiento ya fue tomado: se recarga para ver el mapa actualizado.
+    if (respuesta.status === 409) window.location.reload();
   } catch (error) {
-    // El almacenamiento de sesión no está disponible; se continúa con valores por defecto.
+    alert('Sin conexión con el servidor. Verifica que XAMPP esté activo.');
   }
 }
 
@@ -146,7 +160,7 @@ function ejecutarAccionRegresar() {
       });
       actualizarResumenTotales();
     } else {
-      window.location.href = 'detalle.html';
+      window.location.href = 'detalle.php?pelicula_id=' + (DATOS.exhibicion.pelicula_id || '');
     }
   } else if (pasoActual === 2) {
     pasoActual = 1;
@@ -161,27 +175,39 @@ function ejecutarAccionRegresar() {
   }
 }
 
+// Construye el mapa con los asientos reales de la sala (ocupados y de
+// acompañante según la base de datos), conservando el orden del diseño.
 function construirMapaSala() {
   const container = document.getElementById('mapa-asientos-container');
   container.innerHTML = '';
 
   const filas = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
-  const ocupadosSimulados = ['D15', 'H4', 'H5', 'H6']; 
-  const asientosDiscapacidad = ['A9', 'A10'];
+
+  const mapaAsientos = {};
+  DATOS.asientos.forEach(asiento => {
+    mapaAsientos[`${asiento.fila}${asiento.columna}`] = asiento;
+  });
 
   filas.forEach(fila => {
     const divFila = document.createElement('div');
     divFila.classList.add('fila-asientos');
 
-    const totalAsientos = (fila === 'K') ? 20 : 16;
+    // Del asiento más alto al más bajo, como en el diseño original.
+    const numerosFila = DATOS.asientos
+      .filter(asiento => asiento.fila === fila)
+      .map(asiento => asiento.columna)
+      .sort((a, b) => b - a);
 
-    for (let num = totalAsientos; num >= 1; num--) {
+    numerosFila.forEach(num => {
       const codigoAsiento = `${fila}${num}`;
+      const datosAsiento = mapaAsientos[codigoAsiento];
+      if (!datosAsiento) return;
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.classList.add('asiento-btn');
-      
-      if (asientosDiscapacidad.includes(codigoAsiento)) {
+
+      if (datosAsiento.acompanante) {
         btn.classList.add('discapacidad');
         btn.innerHTML = ICONO_ACOMPANANTE;
       } else {
@@ -189,7 +215,7 @@ function construirMapaSala() {
       }
       btn.setAttribute('aria-label', `Asiento ${codigoAsiento}`);
 
-      if (ocupadosSimulados.includes(codigoAsiento)) {
+      if (datosAsiento.ocupado) {
         btn.classList.add('reservado');
       } else {
         btn.classList.add('disponible');
@@ -203,7 +229,7 @@ function construirMapaSala() {
         pasillo.classList.add('pasillo-espacio');
         divFila.appendChild(pasillo);
       }
-    }
+    });
 
     const spanLetra = document.createElement('span');
     spanLetra.classList.add('etiqueta-fila');

@@ -49,8 +49,9 @@
   margin-bottom: 1.8rem;
 }
 
+/* Botón del modal de acceso: la tarjeta es blanca, por eso marino (botón principal). */
 .btn-modal-naranja {
-  background-color: var(--color-naranja-cinefilo, #ea580c);
+  background-color: #03122e;
   color: #ffffff;
   padding: 0.85rem 0;
   border-radius: 6px;
@@ -62,7 +63,7 @@
 }
 
 .btn-modal-naranja:hover {
-  background-color: #c2410c;
+  background-color: #1d4ed8;
 }
 
 .btn-invitado-link {
@@ -83,9 +84,9 @@
 
 /* HEADER ESTÁTICO SUPERIOR */
 .header-reserva {
-  background-color: #03122e;
+  background-color: #020919;
   padding: 1.1rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
   position: relative;
   z-index: 10;
 }
@@ -109,7 +110,8 @@
 }
 
 .paso-item { color: #94a3b8; }
-.paso-item.activo { color: var(--color-naranja-cinefilo, #ea580c); font-weight: 700; }
+/* Paso activo: el indicador vive sobre el header marino (cian 8.68:1). */
+.paso-item.activo { color: #38bdf8; font-weight: 700; }
 .flecha { color: #64748b; font-size: 0.8rem; }
 
 /* BANNER DE PELÍCULA */
@@ -126,7 +128,7 @@
   background-position: center;
   color: #ffffff;
   padding: 1.8rem 0;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid #111c33;
 }
 
 .contenedor-reserva-info {
@@ -219,7 +221,7 @@
 .precio-boleto {
   font-size: 1.15rem;
   font-weight: 700;
-  color: var(--color-naranja-cinefilo, #ea580c);
+  color: #1d4ed8;
   margin-bottom: 0.2rem;
 }
 
@@ -246,13 +248,13 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .btn-circulo-restar { background-color: #f1f5f9; color: #94a3b8; }
 .btn-circulo-restar:hover { background-color: #e2e8f0; color: #475569; }
-.btn-circulo-sumar { background-color: var(--color-naranja-cinefilo, #ea580c); color: #ffffff; }
-.btn-circulo-sumar:hover { background-color: #c2410c; }
+.btn-circulo-sumar { background-color: #03122e; color: #ffffff; }
+.btn-circulo-sumar:hover { background-color: #1d4ed8; }
 
 .valor-cantidad {
   font-size: 1.1rem;
@@ -303,7 +305,7 @@
 }
 
 .resumen-tickets-info.alerta {
-  color: var(--color-naranja-cinefilo, #ea580c);
+  color: #1d4ed8;
   font-weight: 600;
 }
 
@@ -333,7 +335,7 @@
   text-align: center;
   letter-spacing: 0.5px;
   border: none;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .btn-accion-regresar {
@@ -346,12 +348,12 @@
 }
 
 .btn-accion-continuar {
-  background-color: var(--color-naranja-cinefilo, #ea580c);
+  background-color: #03122e;
   color: #ffffff;
 }
 
 .btn-accion-continuar:hover {
-  background-color: #c2410c;
+  background-color: #1d4ed8;
 }
 
 .btn-accion-continuar.deshabilitado {
@@ -431,7 +433,9 @@
   margin-left: 0.6rem;
 }
 
-/* BUTACAS CON SILUETA REAL SVG */
+/* BUTACAS CON SILUETA REAL SVG
+   Paleta original del mapa: disponible #3b82f6, ocupado/reservado #64748b y
+   seleccionado naranja #ea580c. El azul/cian queda para header y botones. */
 .asiento-btn {
   width: var(--tamano-butaca, 28px);
   height: var(--tamano-butaca, 28px);
@@ -481,7 +485,7 @@
 
 .asiento-btn.seleccionado,
 .asiento-btn.seleccionado:hover {
-  color: var(--color-naranja-cinefilo, #ea580c);
+  color: #ea580c;
   transform: translateY(-2px);
 }
 
@@ -500,7 +504,7 @@
 
 .asiento-btn.discapacidad.seleccionado,
 .asiento-btn.discapacidad.seleccionado:hover {
-  color: var(--color-naranja-cinefilo, #ea580c);
+  color: #ea580c;
 }
 
 .asiento-btn.discapacidad.reservado {
@@ -570,7 +574,7 @@
 
 .icono-asiento.disponible { color: #3b82f6; }
 .icono-asiento.reservado { color: #64748b; }
-.icono-asiento.seleccion { color: var(--color-naranja-cinefilo, #ea580c); }
+.icono-asiento.seleccion { color: #ea580c; }
 .icono-asiento.discapacidad { color: #3b82f6; }
 
 .icono-asiento.discapacidad svg {
@@ -585,7 +589,7 @@
   left: 50%;
   transform: translateX(-50%);
   width: 260px;
-  background-color: #1e293b;
+  background-color: #111c33;
   color: #f8fafc;
   padding: 0.85rem 0.95rem;
   border-radius: 6px;
@@ -606,7 +610,7 @@
   transform: translateX(-50%);
   border-width: 7px;
   border-style: solid;
-  border-color: #1e293b transparent transparent transparent;
+  border-color: #111c33 transparent transparent transparent;
   display: none;
   z-index: 100;
   pointer-events: none;

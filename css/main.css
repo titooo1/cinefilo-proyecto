@@ -1,18 +1,25 @@
 :root {
-  --bg-header: #030712;
-  --bg-cuerpo: #0f172a;
-  --bg-tarjeta: #1e293b;
-  --bg-campo: #111827;
+  /* Escala de azules profundos: header #020919 < cuerpo #091122 < superficies #111c33. */
+  --bg-header: #020919;
+  --bg-cuerpo: #091122;
+  --bg-tarjeta: #111c33;
+  --bg-campo: #111c33;
   --color-texto: #f8fafc;
   --color-mutado: #94a3b8;
-  --color-primario: #e11d48;
-  --color-primario-hover: #be123c;
-  --color-secundario: #1e293b;
+  /* Acento de marca frío (sustituye al carmín #e11d48): cian sobre fondo oscuro. */
+  --color-primario: #38bdf8;
+  --color-primario-hover: #0ea5e9;
+  --color-secundario: #111c33;
   --color-borde: #1f2937;
-  --color-naranja-cinefilo: #ea580c;
+  /* Acento genérico de la interfaz (sustituye al naranja #ea580c salvo el mapa de asientos). */
+  --color-acento: #38bdf8;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+/* Barra vertical reservada siempre: evita el salto horizontal cuando el contenido crece
+   (p. ej. al revelar #horarios-disponibles o alternar las pestañas de la cartelera). */
+html { overflow-y: scroll; scrollbar-gutter: stable; }
 
 body { background-color: var(--bg-cuerpo); color: var(--color-texto); min-height: 100vh; display: flex; flex-direction: column; }
 
@@ -28,7 +35,7 @@ body { background-color: var(--bg-cuerpo); color: var(--color-texto); min-height
   position: sticky;
   top: 0;
   z-index: 1000;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
 }
 
 .contenedor-nav {
@@ -49,6 +56,6 @@ body { background-color: var(--bg-cuerpo); color: var(--color-texto); min-height
 .icono-usuario svg { width: 26px; height: 26px; }
 
 .boton { padding: 0.75rem 1.25rem; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
-.boton-primario { background-color: var(--color-primario); color: #ffffff; }
+.boton-primario { background-color: var(--color-primario); color: #03122e; }
 .boton-primario:hover { background-color: var(--color-primario-hover); }
 .boton-bloque { width: 100%; display: block; }

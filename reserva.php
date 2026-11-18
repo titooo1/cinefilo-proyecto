@@ -1,31 +1,96 @@
+<?php
+/**
+ * VISTA: Selección de entradas (paso 1) y asientos (paso 2).
+ * Sin parámetro usa la función destacada del diseño; con ?exhibicion_id=N
+ * usa la función elegida en detalle.php. El mapa de asientos se construye
+ * desde los datos reales embebidos en JSON (lo pinta js/reserva.js).
+ */
+require_once __DIR__ . '/php/sesion.php';
+require_once __DIR__ . '/php/consultas.php';
+require_once __DIR__ . '/php/logica.php';
+
+$exhibicionId = (int) ($_GET['exhibicion_id'] ?? 0);
+$exhibicion = $exhibicionId > 0 ? obtenerExhibicion($exhibicionId) : null;
+if ($exhibicion === null) {
+    $exhibicion = obtenerExhibicionDestacada();
+    if ($exhibicion === null) {
+        header('Location: index.php');
+        exit;
+    }
+    $exhibicionId = (int) $exhibicion['id_exhibicion'];
+}
+
+// Precios reales del tipo de sala de la función.
+$precios = [
+    'adulto'  => (float) $exhibicion['importe_adultos'],
+    'nino'    => (float) $exhibicion['importe_ninos'],
+    'tercera' => (float) $exhibicion['importe_terceraedad'],
+    'discap'  => (float) $exhibicion['importe_discapacidad'],
+];
+
+// Asientos de la sala con su estado de ocupación.
+$ocupados = asientosOcupados($exhibicionId);
+$listaAsientos = [];
+foreach (asientosDeSala((int) $exhibicion['id_sala']) as $asiento) {
+    $codigo = $asiento['fila'] . $asiento['columna'];
+    $listaAsientos[] = [
+        'fila'         => $asiento['fila'],
+        'columna'      => (int) $asiento['columna'],
+        'ocupado'      => isset($ocupados[$codigo]),
+        'acompanante'  => (bool) $asiento['es_acompanante'],
+    ];
+}
+
+// true = hay sesión activa (no se pregunta por invitado en ningún punto).
+$conSesion      = usuarioSesion() !== null;
+$redirigirLogin = 'reserva.php?exhibicion_id=' . $exhibicionId;
+
+$datosReserva = [
+    'exhibicion'    => [
+        'id'          => $exhibicionId,
+        'pelicula_id' => (int) $exhibicion['id_pelicula'],
+        'sala'        => $exhibicion['nombre_sala'],
+    ],
+    'autenticado'   => $conSesion,
+    'precios'       => $precios,
+    'cargoServicio' => CINEFILO_CARGO_SERVICIO,
+    'asientos'      => $listaAsientos,
+];
+
+$moneda = function ($valor) {
+    return '$' . number_format((float) $valor, 2, '.', '');
+};
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CINEFILO - Seleccionar Entradas</title>
-  <link rel="stylesheet" href="css/main.css">
-  <link rel="stylesheet" href="css/reserva.css">
+  <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
+  <link rel="stylesheet" href="css/reserva.css?v=<?= filemtime(__DIR__ . '/css/reserva.css') ?>">
 </head>
 <body class="body-reserva">
 
-  <!-- MODAL BIFURCACIÓN SESIÓN / INVITADO -->
+  <?php if (!$conSesion): ?>
+  <!-- MODAL BIFURCACIÓN SESIÓN / INVITADO (solo para quien NO tiene sesión) -->
   <div id="modal-cinefilitos" class="capa-overlay-modal">
     <div class="tarjeta-modal-login">
       <h2>¿Ya eres parte de los Cinefilitos?</h2>
       <div class="grupo-botones-modal">
-        <a href="registro.html?mode=login" class="btn-modal-naranja">INICIAR SESIÓN</a>
-        <a href="registro.html?mode=registro" class="btn-modal-naranja">REGISTRARTE</a>
+        <a href="registro.php?mode=login&redirigir=<?= urlencode($redirigirLogin) ?>" class="btn-modal-naranja">INICIAR SESIÓN</a>
+        <a href="registro.php?mode=registro&redirigir=<?= urlencode($redirigirLogin) ?>" class="btn-modal-naranja">REGISTRARTE</a>
       </div>
       <button type="button" class="btn-invitado-link" onclick="cerrarModalInvitado()">COMPRA COMO INVITADO</button>
     </div>
   </div>
+  <?php endif; ?>
 
   <!-- Header Superior Estático -->
   <header class="header-reserva">
     <div class="contenedor-nav-reserva">
-      <a href="index.html" class="logo">CINE<span>FILO</span></a>
-      
+      <a href="index.php" class="logo">CINE<span>FILO</span></a>
+
       <nav class="pasos-compra-header">
         <span class="paso-item activo" id="paso-hdr-1">ENTRADAS</span>
         <span class="flecha">&gt;</span>
@@ -42,13 +107,13 @@
   <section class="banner-reserva-pelicula">
     <div class="contenedor-reserva-info">
       <div class="mini-poster-cuadrado">
-        <img src="assets/img/poster-resident-evil.jpg" alt="Poster Resident Evil" onerror="this.src='https://picsum.photos/id/1015/120/170'">
+        <img src="<?= htmlspecialchars($exhibicion['poster']) ?>" alt="Poster <?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='https://picsum.photos/id/1015/120/170'">
       </div>
       <div class="detalles-reserva-pelicula">
-        <h1 id="reserva-titulo-pelicula">Resident Evil: Noche Cero Dob</h1>
-        <p class="cine-sala" id="reserva-cine-sala">CINEFILO METROMALL, SALA 8</p>
-        <p class="fecha-hora" id="reserva-fecha-hora">sábado, 03/10/2026 03:50 p. m.</p>
-        <p class="clasificacion" id="reserva-clasificacion">Clasificación: B15</p>
+        <h1 id="reserva-titulo-pelicula"><?= htmlspecialchars($exhibicion['nombre_pelicula']) ?></h1>
+        <p class="cine-sala" id="reserva-cine-sala"><?= htmlspecialchars(strtoupper($exhibicion['nombre_sucursal'] . ', ' . $exhibicion['nombre_sala'])) ?></p>
+        <p class="fecha-hora" id="reserva-fecha-hora"><?= htmlspecialchars(fechaEtiquetaBanner($exhibicion['fecha'], $exhibicion['horario'])) ?> · <?= htmlspecialchars(etiquetaFuncion($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')) ?></p>
+        <p class="clasificacion" id="reserva-clasificacion">Clasificación: <?= htmlspecialchars($exhibicion['clasificacion']) ?></p>
       </div>
     </div>
   </section>
@@ -68,8 +133,8 @@
         <div class="tarjeta-boleto-item">
           <div class="info-boleto-det">
             <h3>ADULTO</h3>
-            <p class="precio-boleto">$6.50</p>
-            <p class="cargo-servicio">Cargo por Servicio: <strong>$0.40</strong></p>
+            <p class="precio-boleto"><?= $moneda($precios['adulto']) ?></p>
+            <p class="cargo-servicio">Cargo por Servicio: <strong><?= $moneda(CINEFILO_CARGO_SERVICIO) ?></strong></p>
           </div>
           <div class="controles-boletos-cantidad">
             <button type="button" class="btn-circulo-restar" onclick="cambiarCantidadBoleto('adulto', -1)">—</button>
@@ -81,8 +146,8 @@
         <div class="tarjeta-boleto-item">
           <div class="info-boleto-det">
             <h3>NIÑOS (1-12 AÑOS)</h3>
-            <p class="precio-boleto">$5.25</p>
-            <p class="cargo-servicio">Cargo por Servicio: <strong>$0.40</strong></p>
+            <p class="precio-boleto"><?= $moneda($precios['nino']) ?></p>
+            <p class="cargo-servicio">Cargo por Servicio: <strong><?= $moneda(CINEFILO_CARGO_SERVICIO) ?></strong></p>
           </div>
           <div class="controles-boletos-cantidad">
             <button type="button" class="btn-circulo-restar" onclick="cambiarCantidadBoleto('nino', -1)">—</button>
@@ -94,8 +159,8 @@
         <div class="tarjeta-boleto-item">
           <div class="info-boleto-det">
             <h3>3 ERA EDAD</h3>
-            <p class="precio-boleto">$3.25</p>
-            <p class="cargo-servicio">Cargo por Servicio: <strong>$0.40</strong></p>
+            <p class="precio-boleto"><?= $moneda($precios['tercera']) ?></p>
+            <p class="cargo-servicio">Cargo por Servicio: <strong><?= $moneda(CINEFILO_CARGO_SERVICIO) ?></strong></p>
           </div>
           <div class="controles-boletos-cantidad">
             <button type="button" class="btn-circulo-restar" onclick="cambiarCantidadBoleto('tercera', -1)">—</button>
@@ -107,8 +172,8 @@
         <div class="tarjeta-boleto-item">
           <div class="info-boleto-det">
             <h3>DISCAPACITADO</h3>
-            <p class="precio-boleto">$3.25</p>
-            <p class="cargo-servicio">Cargo por Servicio: <strong>$0.40</strong></p>
+            <p class="precio-boleto"><?= $moneda($precios['discap']) ?></p>
+            <p class="cargo-servicio">Cargo por Servicio: <strong><?= $moneda(CINEFILO_CARGO_SERVICIO) ?></strong></p>
           </div>
           <div class="controles-boletos-cantidad">
             <button type="button" class="btn-circulo-restar" onclick="cambiarCantidadBoleto('discap', -1)">—</button>
@@ -122,7 +187,7 @@
     <!-- PASO 2: SELECCIÓN DE ASIENTOS DE CINE -->
     <section id="paso-2" class="seccion-paso-reserva oculto">
       <div class="cabecera-sala">
-        <h2 class="titulo-sala">SALA 8</h2>
+        <h2 class="titulo-sala"><?= htmlspecialchars(strtoupper($exhibicion['nombre_sala'])) ?></h2>
         <div class="pantalla-cine">pantalla</div>
       </div>
 
@@ -211,6 +276,8 @@
     </div>
   </div>
 
-  <script src="js/reserva.js"></script>
+  <script type="application/json" id="datos-reserva"><?= json_encode($datosReserva, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+  <script src="js/reserva.js?v=<?= filemtime(__DIR__ . '/js/reserva.js') ?>"></script>
+  <?php require __DIR__ . '/php/enlaces.php'; ?>
 </body>
 </html>
