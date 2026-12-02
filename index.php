@@ -36,7 +36,7 @@ $mostrarIconoUsuario = true;
           <img src="assets/img/avengerendgame.jpg" alt="AVENGERS ENDGAME" onerror="this.style.display='none'">
         </div>
         <div class="diapositiva">
-          <img src="assets/img/banner-4.jpg" alt="Promoción 4" onerror="this.style.display='none'">
+          <img src="assets/img/avengerendgame_cartelera.png" alt="BANNER PROMOCIONAL AVENGERS: DOOMSDAY" onerror="this.style.display='none'">
         </div>
         <div class="diapositiva">
           <img src="assets/img/donchepoelregreso.jpg" alt="DON CHEPO EL REGRESO" onerror="this.style.display='none'">

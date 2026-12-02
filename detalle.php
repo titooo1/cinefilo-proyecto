@@ -108,7 +108,7 @@ $mostrarIconoUsuario = true;
         <button type="button" class="btn-ir-reservar" id="btn-ir-reservar">IR A RESERVAR</button>
 
         <div class="contenedor-poster-cuadrado">
-          <img src="<?= htmlspecialchars($pelicula['poster']) ?>" alt="Poster <?= htmlspecialchars($pelicula['nombre_pelicula']) ?>" onerror="this.src='https://picsum.photos/id/1015/300/420'">
+          <img src="<?= htmlspecialchars($pelicula['poster']) ?>" alt="Poster <?= htmlspecialchars($pelicula['nombre_pelicula']) ?>" onerror="this.src='assets/img/avengerendgame.jpg'">
         </div>
       </div>
 

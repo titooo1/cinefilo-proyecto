@@ -15,6 +15,8 @@
  */
 ?>
 <script>
+// Módulo autoejecutable que oculta la URL de los enlaces internos; no recibe
+// parámetros ni devuelve valor.
 (function () {
   'use strict';
 
@@ -25,12 +27,16 @@
   // quedan con su href tal cual. Todo lo demás es interno y se convierte.
   var EXTERNO = /^(?:[a-z][a-z0-9+.\-]*:|\/\/)/i;
 
+  // Navega a un destino interno: recibe la URL y si debe abrirse en otra
+  // pestaña; no devuelve valor.
   function abrir(destino, nuevaVentana) {
     if (!destino) return;
     if (nuevaVentana) window.open(destino, '_blank', 'noopener');
     else window.location.href = destino;
   }
 
+  // Convierte un <a> interno en un enlace sin href visible: recibe el elemento
+  // y no devuelve valor.
   function prepararEnlace(enlace) {
     var destino = enlace.getAttribute('href');
     if (destino === null || EXTERNO.test(destino)) return;
@@ -43,6 +49,7 @@
     if (!enlace.hasAttribute('tabindex')) enlace.setAttribute('tabindex', '0');
     if (!enlace.hasAttribute('role')) enlace.setAttribute('role', 'link');
 
+    // Maneja el clic en un enlace interno; recibe el evento y no devuelve valor.
     enlace.addEventListener('click', function (evento) {
       if (evento.defaultPrevented || evento.button !== 0) return;
       var nuevaVentana = evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey;
@@ -50,6 +57,7 @@
       abrir(enlace.getAttribute('data-href'), nuevaVentana);
     });
 
+    // Permite activar el enlace con Enter; recibe el evento y no devuelve valor.
     enlace.addEventListener('keydown', function (evento) {
       if (evento.key !== 'Enter' || evento.defaultPrevented) return;
       evento.preventDefault();
@@ -57,6 +65,8 @@
     });
   }
 
+  // Aplica prepararEnlace a todos los enlaces del documento; sin parámetros
+  // ni valor de retorno.
   function ocultarUrlDeEnlaces() {
     document.querySelectorAll('a[href]').forEach(prepararEnlace);
   }

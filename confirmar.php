@@ -25,6 +25,8 @@ $imagenPoster = $confirmacion['categoria'] === 'destacada'
 // Sede en el formato del diseño: "Cinefilo Metromall".
 $sedeTitulo = mb_convert_case(strtolower($confirmacion['sede']), MB_CASE_TITLE);
 
+// Formatea un monto como precio en dólares; recibe el valor numérico y
+// devuelve el string con dos decimales.
 $moneda = function ($valor) {
     return '$' . number_format((float) $valor, 2, '.', '');
 };
@@ -55,8 +57,6 @@ $qr = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data='
                 <video id="video-corriendo" class="video-mascota" autoplay loop muted playsinline preload="auto">
                     <!-- 1. WebM transparente de alta calidad -->
                     <source src="assets/img/cinefilitocorriendo.webm" type="video/webm">
-                    <!-- 2. Respaldo MP4 por si acaso -->
-                    <source src="assets/img/cinefilitocorriendo.mp4" type="video/mp4">
                 </video>
             </div>
 
@@ -87,7 +87,7 @@ $qr = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data='
 
                     <div class="ticket-superior-grid">
                         <div class="ticket-poster-recto">
-                            <img src="<?= htmlspecialchars($imagenPoster) ?>" alt="Póster <?= htmlspecialchars($confirmacion['pelicula']) ?>" class="img-poster" onerror="this.src='https://picsum.photos/id/1015/300/420'">
+                            <img src="<?= htmlspecialchars($imagenPoster) ?>" alt="Póster <?= htmlspecialchars($confirmacion['pelicula']) ?>" class="img-poster" onerror="this.src='assets/img/avengerendgame.jpg'">
                         </div>
 
                         <div class="ticket-info-peli">

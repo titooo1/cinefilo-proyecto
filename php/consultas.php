@@ -6,7 +6,7 @@
 require_once __DIR__ . '/conexion.php';
 require_once __DIR__ . '/logica.php';
 
-/** SELECT común para una exhibición con toda su información. */
+// SELECT común de una exhibición con película, sala, sucursal y precios.
 const EXHIBICION_COMPLETA_SQL = "SELECT e.id_exhibicion, e.id_pelicula, e.id_sala, e.fecha, e.horario, e.formato, e.audio,
        p.nombre_pelicula, p.clasificacion, p.poster, p.categoria,
        s.nombre_sala,
@@ -19,7 +19,7 @@ INNER JOIN sala s ON s.id_sala = e.id_sala
 INNER JOIN sucursal su ON su.id_sucursal = s.id_sucursal
 INNER JOIN tipo_sala t ON t.id_tipo_sala = s.id_tipo_sala";
 
-/** Películas que se muestran en la cartelera (pestañas activas). */
+// Lista las películas de cartelera y preventa; sin parámetros; retorna array de filas.
 function listarCartelera(): array
 {
     $sql = "SELECT id_pelicula, nombre_pelicula, clasificacion, duracion_min, poster, poster_respaldo, categoria
@@ -29,7 +29,7 @@ function listarCartelera(): array
     return conexion()->query($sql)->fetchAll();
 }
 
-/** Película destacada (la del diseño: Resident Evil). */
+// Obtiene la película marcada como destacada; sin parámetros; retorna fila o null.
 function peliculaDestacada(): ?array
 {
     $sql = "SELECT * FROM pelicula WHERE categoria = 'destacada' ORDER BY id_pelicula LIMIT 1";
@@ -37,7 +37,7 @@ function peliculaDestacada(): ?array
     return $fila === false ? null : $fila;
 }
 
-/** Película por id (null si no existe). */
+// Busca una película por id; recibe id; retorna fila o null.
 function obtenerPelicula(int $idPelicula): ?array
 {
     $stmt = conexion()->prepare('SELECT * FROM pelicula WHERE id_pelicula = ?');
@@ -46,25 +46,14 @@ function obtenerPelicula(int $idPelicula): ?array
     return $fila === false ? null : $fila;
 }
 
-/** Cines disponibles (opciones del selector del diseño). */
+// Lista las sucursales para el selector; sin parámetros; retorna array de filas.
 function listarSucursales(): array
 {
     $sql = 'SELECT id_sucursal, nombre_sucursal, direccion FROM sucursal ORDER BY id_sucursal';
     return conexion()->query($sql)->fetchAll();
 }
 
-/**
- * Horarios de una película en un cine, fecha, formato de visualización y audio.
- *
- * El parámetro $formato admite:
- *   - '2D' / '3D' : filtran la proyección (exhibicion.formato).
- *   - 'IMAX'      : filtra las salas IMAX (tipo_sala.descripcion = 'IMAX'),
- *                   porque IMAX es un atributo de la sala, no una proyección.
- *   - valores históricos de audio (SUBTITLE / DOB): se filtra por pista de
- *     audio, sin romper las llamadas antiguas.
- *
- * @return array<int, array{id_exhibicion:int,horario:string,nombre_sala:string}>
- */
+// Busca horarios por película, sucursal, fecha, formato/IMAX y audio; retorna array de funciones.
 function horariosDisponibles(int $peliculaId, int $sucursalId, string $fecha, string $formato, string $audio = ''): array
 {
     $formato = strtoupper(trim($formato));
@@ -111,14 +100,7 @@ function horariosDisponibles(int $peliculaId, int $sucursalId, string $fecha, st
     return $filas;
 }
 
-/**
- * Opciones de visualización y pistas de audio que ofrece una película (desde la BD).
- *
- * 'proyeccion' lista 2D/3D (exhibicion.formato) y añade IMAX cuando la cinta
- * tiene funciones en una sala IMAX; 'audio' lista las pistas reales.
- *
- * @return array{proyeccion: string[], audio: string[]}
- */
+// Obtiene proyecciones y audios disponibles de una película; recibe id; retorna array con 'proyeccion' y 'audio'.
 function formatosDePelicula(int $peliculaId): array
 {
     $sql = 'SELECT DISTINCT e.formato, e.audio, t.descripcion AS tipo_sala
@@ -151,7 +133,7 @@ function formatosDePelicula(int $peliculaId): array
     ];
 }
 
-/** Exhibición completa por id (join de película, sala, sucursal y precios). */
+// Obtiene una exhibición completa por id; recibe id; retorna fila o null.
 function obtenerExhibicion(int $idExhibicion): ?array
 {
     $stmt = conexion()->prepare(EXHIBICION_COMPLETA_SQL . ' WHERE e.id_exhibicion = ?');
@@ -160,32 +142,18 @@ function obtenerExhibicion(int $idExhibicion): ?array
     return $fila === false ? null : $fila;
 }
 
-/**
- * Exhibición destacada para el flujo por defecto (misma que muestra el diseño):
- * Resident Evil en Metromall, Sala 8, 15:50, la próxima fecha futura.
- */
+// Obtiene la próxima función futura de la película destacada; sin parámetros; retorna fila o null.
 function obtenerExhibicionDestacada(): ?array
 {
     $sql = EXHIBICION_COMPLETA_SQL . " WHERE p.categoria = 'destacada'
-        AND su.nombre_sucursal = 'CINEFILO METROMALL'
-        AND s.nombre_sala = 'Sala 8'
-        AND e.horario = '15:50:00'
         AND (e.fecha > CURDATE() OR (e.fecha = CURDATE() AND e.horario > CURRENT_TIME))
-        ORDER BY e.fecha ASC LIMIT 1";
-    $fila = conexion()->query($sql)->fetch();
-    if ($fila !== false) {
-        return $fila;
-    }
-
-    // Respaldo: cualquier función futura de la película destacada.
-    $sql = EXHIBICION_COMPLETA_SQL . " WHERE p.categoria = 'destacada'
-        AND (e.fecha > CURDATE() OR (e.fecha = CURDATE() AND e.horario > CURRENT_TIME))
-        ORDER BY e.fecha ASC, e.horario ASC LIMIT 1";
+        ORDER BY e.fecha ASC, e.horario ASC
+        LIMIT 1";
     $fila = conexion()->query($sql)->fetch();
     return $fila === false ? null : $fila;
 }
 
-/** Asientos de una sala (fila, columna, acompañante). */
+// Lista los asientos de una sala; recibe id de sala; retorna array ordenado por fila y columna.
 function asientosDeSala(int $idSala): array
 {
     $stmt = conexion()->prepare('SELECT id_asiento, fila, columna, es_acompanante FROM asiento WHERE id_sala = ? ORDER BY fila, columna');
@@ -193,11 +161,7 @@ function asientosDeSala(int $idSala): array
     return $stmt->fetchAll();
 }
 
-/**
- * Borra los bloqueos temporales ya vencidos de una función (o de todas).
- * Es la liberación automática: al vencer los 7 minutos el asiento queda
- * libre para el resto en cuanto alguien consulta la sala o intenta bloquearlo.
- */
+// Borra bloqueos temporales vencidos; recibe id de exhibición opcional; no retorna valor.
 function liberarBloqueosExpirados(?int $idExhibicion = null): void
 {
     $sql    = "DELETE FROM reserva WHERE estado = 'PENDIENTE' AND expira_en <= NOW()";
@@ -211,22 +175,15 @@ function liberarBloqueosExpirados(?int $idExhibicion = null): void
     $stmt->execute($params);
 }
 
-/**
- * Asientos ocupados de una exhibición: los boletos confirmados más los
- * bloqueos temporales aún vigentes. Los vencidos se borran al consultar y
- * los de la propia sesión se excluyen para poder rehacer la selección.
- *
- * @param string|null $excluirSesion token de bloqueo que no debe contarse
- * @return array<string, true> mapa con códigos 'D15' => true
- */
+// Devuelve asientos ocupados o bloqueados; recibe exhibición y token a excluir; retorna mapa 'D15'=>true.
 function asientosOcupados(int $idExhibicion, ?string $excluirSesion = null): array
 {
     liberarBloqueosExpirados($idExhibicion);
 
-    $sql = 'SELECT a.fila, a.columna FROM reserva r
+    $sql = "SELECT a.fila, a.columna FROM reserva r
             INNER JOIN asiento a ON a.id_asiento = r.id_asiento
             WHERE r.id_exhibicion = ?
-              AND (r.estado = \'CONFIRMADA\' OR (r.estado = \'PENDIENTE\' AND r.expira_en > NOW()))';
+              AND (r.estado = 'CONFIRMADA' OR (r.estado = 'PENDIENTE' AND r.expira_en > NOW()))";
     $params = [$idExhibicion];
 
     if ($excluirSesion !== null && $excluirSesion !== '') {
@@ -244,7 +201,7 @@ function asientosOcupados(int $idExhibicion, ?string $excluirSesion = null): arr
     return $ocupados;
 }
 
-/** Usuario por correo (login). */
+// Busca un usuario por correo; recibe correo; retorna fila o null.
 function usuarioPorCorreo(string $correo): ?array
 {
     $stmt = conexion()->prepare('SELECT * FROM cliente WHERE correo = ?');
@@ -253,7 +210,7 @@ function usuarioPorCorreo(string $correo): ?array
     return $fila === false ? null : $fila;
 }
 
-/** Datos de la cuenta por id. */
+// Busca un cliente por id; recibe id; retorna fila o null.
 function obtenerCliente(int $idCliente): ?array
 {
     $stmt = conexion()->prepare('SELECT * FROM cliente WHERE id_cliente = ?');
@@ -262,11 +219,7 @@ function obtenerCliente(int $idCliente): ?array
     return $fila === false ? null : $fila;
 }
 
-/**
- * Crea un usuario con contraseña hasheada.
- *
- * @return array{ok:bool,mensaje?:string,id?:int}
- */
+// Crea un cliente con contraseña hasheada; recibe nombre, correo y clave; retorna ['ok'=>bool,...].
 function crearUsuario(string $nombre, string $correo, string $clave): array
 {
     if (usuarioPorCorreo($correo) !== null) {
@@ -279,18 +232,14 @@ function crearUsuario(string $nombre, string $correo, string $clave): array
     return ['ok' => true, 'id' => (int) conexion()->lastInsertId()];
 }
 
-/** Guarda el personaje del avatar elegido. */
+// Guarda el avatar de un cliente; recibe id y avatar; no retorna valor.
 function actualizarAvatar(int $idCliente, string $avatar): void
 {
     $stmt = conexion()->prepare('UPDATE cliente SET avatar = ? WHERE id_cliente = ?');
     $stmt->execute([$avatar, $idCliente]);
 }
 
-/**
- * Compras recientes del usuario (actividad del perfil).
- *
- * @return array<int, array{fecha:string,metodo:string,boletos:int,pelicula:string,puntos:int}>
- */
+// Obtiene compras recientes del cliente; recibe id y límite; retorna array para el perfil.
 function historialDelCliente(int $idCliente, int $limite = 5): array
 {
     $sql = 'SELECT b.fecha_compra, b.metodo_pago, b.puntos_ganados,
@@ -318,7 +267,7 @@ function historialDelCliente(int $idCliente, int $limite = 5): array
     return $historial;
 }
 
-/** Cupón activo por código (null si no existe o está inactivo). */
+// Busca un cupón activo por código; recibe código; retorna fila o null.
 function obtenerCupon(string $codigo): ?array
 {
     $stmt = conexion()->prepare('SELECT codigo, descuento FROM cupon WHERE codigo = ? AND activo = 1');

@@ -15,7 +15,9 @@ document.addEventListener("DOMContentLoaded", () => {
         console.warn("No se pudieron leer los datos de la orden.");
     }
 
+    // Formatea dólares con dos decimales; recibe el monto; retorna '$0.00'.
     const formatoMoneda = (dolares) => `$${Number(dolares || 0).toFixed(2)}`;
+    // Escribe texto en un elemento por id; recibe id y texto; no retorna valor.
     const setTexto = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
     let cuponAplicado = Boolean(ORDEN.cupon);
 
@@ -89,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const radioTarjeta = document.getElementById("radio-tarjeta");
     const radioYappy = document.getElementById("radio-yappy");
 
+    // Muestra el panel del método de pago elegido; sin parámetros; no retorna valor.
     function alternarMetodo() {
         const esTarjeta = radioTarjeta.checked;
         opcionTarjeta.classList.toggle("activa", esTarjeta);
@@ -115,6 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const panelCupon = document.getElementById("panel-cupon");
     const panelFacturacion = document.getElementById("panel-facturacion");
 
+    // Abre/cierra un panel y cierra el contrario; recibe botones y paneles; no retorna valor.
     function togglePanelNormal(btnActivo, panelActivo, btnInactivo, panelInactivo) {
         if (panelInactivo) {
             panelInactivo.classList.add("oculto");
@@ -147,12 +151,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const inputCupon = document.getElementById("codigo-cupon");
     const msgFeedbackCupon = document.getElementById("msg-feedback-cupon");
 
+    // Muestra el aviso del cupón con su tipo; recibe texto y clase; no retorna valor.
     function mostrarMensajeCupon(texto, tipo) {
         msgFeedbackCupon.textContent = texto;
         msgFeedbackCupon.classList.remove("oculto", "exito", "error");
         msgFeedbackCupon.classList.add(tipo);
     }
 
+    // Limpia el cupón y restaura los totales base; sin parámetros; no retorna valor.
     function reiniciarCupon() {
         inputCupon.value = "";
         inputCupon.readOnly = false;
@@ -164,6 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
         aplicarTotales(ORDEN.totalesBase);
     }
 
+    // Retira el cupón en el servidor; sin parámetros; no retorna valor (async).
     async function quitarCupon() {
         try {
             const respuesta = await fetch("api/compra.php?accion=quitar-cupon", { method: "POST" });
@@ -177,10 +184,11 @@ document.addEventListener("DOMContentLoaded", () => {
             if (datos.redirigir) { window.location.href = datos.redirigir; return; }
             mostrarMensajeCupon(datos.mensaje || "No se pudo quitar el cupón.", "error");
         } catch (error) {
-            mostrarMensajeCupon("Sin conexión con el servidor. Verifica que XAMPP esté activo.", "error");
+            mostrarMensajeCupon("No se pudo conectar en este momento. Inténtalo de nuevo.", "error");
         }
     }
 
+    // Valida un cupón en el servidor; recibe el código; no retorna valor (async).
     async function aplicarCupon(codigo) {
         try {
             const respuesta = await fetch("api/compra.php?accion=validar-cupon&codigo=" + encodeURIComponent(codigo));
@@ -204,7 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btnAplicarCupon.textContent = "✕";
             mostrarMensajeCupon(datos.mensaje || "El código de cupón no es válido o ha expirado.", "error");
         } catch (error) {
-            mostrarMensajeCupon("Sin conexión con el servidor. Verifica que XAMPP esté activo.", "error");
+            mostrarMensajeCupon("No se pudo conectar en este momento. Inténtalo de nuevo.", "error");
         }
     }
 
@@ -245,6 +253,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        5. MÁSCARAS DE ENTRADA
        ===================================================== */
+    // Quita todo lo que no sea dígito; recibe el valor; retorna solo números.
     const soloDigitos = (valor) => valor.replace(/\D/g, "");
 
     const inputTarjeta = document.getElementById("numero-tarjeta");
@@ -277,12 +286,14 @@ document.addEventListener("DOMContentLoaded", () => {
        ===================================================== */
     const cajaErrorPago = document.getElementById("error-pago");
 
+    // Muestra el error de pago en línea; recibe el mensaje; no retorna valor.
     function mostrarErrorPago(mensaje) {
         if (!cajaErrorPago) { alert(mensaje); return; }
         cajaErrorPago.textContent = mensaje;
         cajaErrorPago.classList.remove("oculto");
     }
 
+    // Oculta el error de pago; sin parámetros; no retorna valor.
     function limpiarErrorPago() {
         if (cajaErrorPago) {
             cajaErrorPago.textContent = "";
@@ -322,22 +333,22 @@ document.addEventListener("DOMContentLoaded", () => {
             const celular = soloDigitos(document.getElementById("numero-yappy")?.value || "");
             return /^6\d{7}$/.test(celular)
                 ? null
-                : "Ingresa un número celular Yappy válido de Panamá (8 dígitos empezando con 6).";
+                : "Número de celular inválido. Ingresa un número válido.";
         }
 
         const numero = soloDigitos(document.getElementById("numero-tarjeta")?.value || "");
         if (numero.length < 15 || numero.length > 16) {
-            return "Ingresa un número de tarjeta válido (15 o 16 dígitos).";
+            return "Número de tarjeta inválido. Verifica los datos e inténtalo de nuevo.";
         }
         if (!algoritmoLuhn(numero)) {
-            return "El número de tarjeta no es válido: revisa el dígito de control (Algoritmo de Luhn).";
+            return "Número de tarjeta inválido. Verifica los datos e inténtalo de nuevo.";
         }
         if (!vencimientoValido(document.getElementById("vencimiento")?.value || "")) {
-            return "Ingresa una fecha de vencimiento válida (MM/AA) sin vencer.";
+            return "Fecha de vencimiento inválida o tarjeta vencida.";
         }
         const cvv = soloDigitos(document.getElementById("cvv")?.value || "");
         if (cvv.length < 3 || cvv.length > 4) {
-            return "Ingresa un código de seguridad (CVV) de 3 o 4 dígitos.";
+            return "Código de seguridad (CVV) inválido.";
         }
         return null;
     }
@@ -390,10 +401,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                alert(datos.mensaje || "No se pudo procesar el pago.");
+                mostrarErrorPago(datos.mensaje || "No se pudo procesar el pago.");
                 if (datos.redirigir) { window.location.href = datos.redirigir; return; }
             } catch (error) {
-                alert("Sin conexión con el servidor. Verifica que XAMPP esté activo.");
+                mostrarErrorPago("No se pudo conectar en este momento. Inténtalo de nuevo.");
             }
 
             if (btnPagar) { btnPagar.textContent = "CONFIRMAR Y PAGAR"; btnPagar.disabled = false; }

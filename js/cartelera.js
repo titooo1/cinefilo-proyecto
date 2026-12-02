@@ -31,15 +31,18 @@ document.addEventListener('DOMContentLoaded', () => {
     pista.insertBefore(clonInicio, pista.firstElementChild);
     pista.appendChild(clonFinal);
 
+    // Mide el ancho visible del carrusel; sin parámetros; retorna píxeles.
     function obtenerAnchoContenedor() {
       return contenedor.getBoundingClientRect().width;
     }
 
     // Funciones de Posicionamiento
+    // Aplica la traslación actual a la pista; sin parámetros; no retorna valor.
     function setSliderPosition() {
       pista.style.transform = `translateX(${currentTranslate}px)`;
     }
 
+    // Posiciona la pista según el índice actual; sin parámetros; no retorna valor.
     function setPositionByIndex() {
       const ancho = obtenerAnchoContenedor();
       currentTranslate = indiceActual * -ancho;
@@ -49,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Al terminar la transición hacia un clon, se salta a la diapositiva
     // real equivalente sin animación, cerrando el ciclo de forma continua.
+    // Salta de un clon a la diapositiva real equivalente; sin parámetros; no retorna valor.
     function normalizarPosicion() {
       let indiceReal = indiceActual;
 
@@ -68,6 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pista.addEventListener('transitionend', normalizarPosicion);
 
     // Navegación
+    // Navega a una diapositiva; recibe el índice; no retorna valor.
     function irA(indice) {
       indiceActual = indice;
       pista.style.transition = duracionTransicion;
@@ -75,21 +80,25 @@ document.addEventListener('DOMContentLoaded', () => {
       reiniciarAutoPlay();
     }
 
+    // Avanza una diapositiva; sin parámetros; no retorna valor.
     function avanzar() {
       irA(indiceActual + 1);
     }
 
     // AutoPlay
+    // Inicia el avance automático; sin parámetros; no retorna valor.
     function iniciarAutoPlay() {
       autoPlayTimer = setInterval(avanzar, slideInterval);
     }
 
+    // Reinicia el temporizador de autoPlay; sin parámetros; no retorna valor.
     function reiniciarAutoPlay() {
       clearInterval(autoPlayTimer);
       iniciarAutoPlay();
     }
 
     // Animación fluida durante el arrastre
+    // Anima el arrastre mientras se mantiene presionado; sin parámetros; no retorna valor.
     function animation() {
       if (isDragging) {
         setSliderPosition();
@@ -98,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Manejo de Eventos Pointer (Mouse y Touch unificados)
+    // Inicia el arrastre; recibe el evento pointer; no retorna valor.
     function touchStart(e) {
       isDragging = true;
       startPos = e.clientX;
@@ -109,6 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
       contenedor.setPointerCapture(e.pointerId);
     }
 
+    // Actualiza la traslación durante el arrastre; recibe el evento pointer; no retorna valor.
     function touchMove(e) {
       if (isDragging) {
         const currentPosition = e.clientX;
@@ -117,6 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    // Decide la diapositiva destino al soltar; sin parámetros; no retorna valor.
     function touchEnd() {
       if (!isDragging) return;
       isDragging = false;

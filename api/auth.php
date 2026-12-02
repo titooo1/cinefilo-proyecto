@@ -26,19 +26,7 @@ switch ($accion) {
         $confirmar = (string) ($datos['confirmar_clave'] ?? '');
         $redirigir = $datos['redirigir'] ?? null;
 
-        $errores = [];
-        if (mb_strlen($nombre) < 2 || mb_strlen($nombre) > 100) {
-            $errores[] = 'Ingresa tu nombre completo.';
-        }
-        if (!filter_var($correo, FILTER_VALIDATE_EMAIL) || mb_strlen($correo) > 100) {
-            $errores[] = 'Ingresa un correo electrónico válido.';
-        }
-        if (mb_strlen($clave) < 8) {
-            $errores[] = 'La contraseña debe tener al menos 8 caracteres.';
-        }
-        if ($clave !== $confirmar) {
-            $errores[] = 'Las contraseñas no coinciden. Verifica ambos campos.';
-        }
+        $errores = validarRegistro($nombre, $correo, $clave, $confirmar);
         if ($errores) {
             responderJson(['ok' => false, 'mensaje' => implode(' ', $errores)], 400);
         }
@@ -68,7 +56,7 @@ switch ($accion) {
         $clave     = (string) ($datos['clave'] ?? '');
         $redirigir = $datos['redirigir'] ?? null;
 
-        if (!filter_var($correo, FILTER_VALIDATE_EMAIL) || $clave === '') {
+        if (!esCorreoValido($correo) || $clave === '') {
             responderJson(['ok' => false, 'mensaje' => 'Correo o contraseña incorrectos.'], 401);
         }
 

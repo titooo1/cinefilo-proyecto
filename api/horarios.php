@@ -1,41 +1,73 @@
 <?php
-/**
- * GET /api/horarios.php?pelicula_id=1&sucursal_id=3&fecha=2026-11-14&formato=2D&audio=SUBTITULADA
- * Devuelve los horarios disponibles de una función (JSON para fetch()).
- * `formato` acepta proyección (2D/3D), la sala especial IMAX (filtra por
- * tipo_sala = 'IMAX') o los valores históricos de audio (SUBTITLE/DOB);
- * `audio` es opcional y filtra por pista de audio.
- */
-require_once __DIR__ . '/../php/sesion.php';
-require_once __DIR__ . '/../php/consultas.php';
+// Endpoint JSON que retorna los horarios disponibles según película, sucursal y fecha.
+header('Content-Type: application/json; charset=utf-8');
 
-$peliculaId = filter_input(INPUT_GET, 'pelicula_id', FILTER_VALIDATE_INT);
-$sucursalId = filter_input(INPUT_GET, 'sucursal_id', FILTER_VALIDATE_INT);
-$fecha      = (string) ($_GET['fecha'] ?? '');
-$formato    = (string) ($_GET['formato'] ?? '');
-$audio      = (string) ($_GET['audio'] ?? '');
+require_once __DIR__ . '/../php/conexion.php';
 
-if (!$peliculaId || !$sucursalId) {
-    responderJson(['ok' => false, 'mensaje' => 'Parámetros inválidos.'], 400);
+// Lee y sanea los parámetros GET de búsqueda; no recibe argumentos; retorna arreglo asociativo.
+function leerParametrosHorarios(): array
+{
+    $peliculaId = isset($_GET['pelicula']) ? (int) $_GET['pelicula'] : 0;
+    $sucursalId = isset($_GET['sucursal']) ? (int) $_GET['sucursal'] : 0;
+    $fecha      = isset($_GET['fecha']) ? trim((string) $_GET['fecha']) : date('Y-m-d');
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+        $fecha = date('Y-m-d');
+    }
+
+    return [
+        'pelicula' => $peliculaId,
+        'sucursal' => $sucursalId,
+        'fecha'    => $fecha,
+    ];
 }
 
-$fechaObj = DateTime::createFromFormat('Y-m-d', $fecha);
-if ($fechaObj === false || $fechaObj->format('Y-m-d') !== $fecha || $fecha < date('Y-m-d')) {
-    responderJson(['ok' => false, 'mensaje' => 'Fecha no válida.'], 400);
+// Consulta las exhibiciones vigentes en MySQL; recibe PDO, IDs y fecha; retorna lista de horarios.
+function obtenerHorariosPorFiltro(PDO $pdo, int $peliculaId, int $sucursalId, string $fecha): array
+{
+    $sql = "SELECT
+                e.id AS exhibicion_id,
+                TIME_FORMAT(e.hora, '%H:%i') AS hora,
+                e.formato,
+                e.idioma,
+                s.nombre AS sala
+            FROM exhibicion e
+            INNER JOIN sala s ON s.id = e.sala_id
+            WHERE e.pelicula_id = :pelicula
+              AND s.sucursal_id = :sucursal
+              AND e.fecha = :fecha
+              AND s.activa = 1
+              AND (e.fecha > CURDATE() OR (e.fecha = CURDATE() AND e.hora >= CURTIME()))
+            ORDER BY e.hora ASC";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([
+        ':pelicula' => $peliculaId,
+        ':sucursal' => $sucursalId,
+        ':fecha'    => $fecha,
+    ]);
+
+    return $stmt->fetchAll();
 }
 
-// Opción de visualización: proyección (2D/3D), sala IMAX o audio histórico.
-if (!in_array($formato, ['2D', '3D', 'IMAX'], true) && normalizarAudio($formato) === '') {
-    responderJson(['ok' => false, 'mensaje' => 'Formato no válido.'], 400);
+try {
+    $filtros = leerParametrosHorarios();
+
+    if ($filtros['pelicula'] <= 0 || $filtros['sucursal'] <= 0) {
+        echo json_encode(['ok' => true, 'horarios' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $pdo      = obtenerConexion();
+    $horarios = obtenerHorariosPorFiltro(
+        $pdo,
+        $filtros['pelicula'],
+        $filtros['sucursal'],
+        $filtros['fecha']
+    );
+
+    echo json_encode(['ok' => true, 'horarios' => $horarios], JSON_UNESCAPED_UNICODE);
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'mensaje' => 'Error interno al consultar horarios.'], JSON_UNESCAPED_UNICODE);
 }
-
-if ($audio !== '' && normalizarAudio($audio) === '') {
-    responderJson(['ok' => false, 'mensaje' => 'Audio no válido.'], 400);
-}
-
-$horarios = horariosDisponibles((int) $peliculaId, (int) $sucursalId, $fecha, $formato, $audio);
-
-responderJson([
-    'ok'       => true,
-    'horarios' => $horarios,
-]);

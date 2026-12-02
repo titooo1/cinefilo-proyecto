@@ -39,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        1. UTILIDADES
        ===================================================== */
+    // Atajo para buscar un elemento por id; recibe id; retorna el nodo o null.
     const $ = (id) => document.getElementById(id);
     const reducirMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -52,6 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Guarda un valor en localStorage; recibe clave y valor; no retorna valor.
     function guardar(clave, valor) {
         try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) { /* se ignora */ }
     }
@@ -84,6 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
        3. AVISO (TOAST) Y CONFETI
        ===================================================== */
     let temporizadorToast;
+    // Muestra un aviso temporal; recibe el mensaje; no retorna valor.
     function toast(mensaje) {
         const nodo = $("toast");
         if (!nodo) return;
@@ -120,10 +123,12 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        4. CABECERA: NOMBRE, CORREO Y AVATAR
        ===================================================== */
+    // Pinta el avatar o su inicial; recibe contenedor, avatar y nombre alterno; no retorna valor.
     function pintarAvatar(contenedor, avatar, nombreAlterno) {
         contenedor.textContent = "";
         contenedor.style.backgroundColor = avatar ? avatar.color : "#dbeafe";
 
+        // Crea la inicial del nombre; sin parámetros; retorna un span.
         const inicial = () => el("span", "avatar-inicial", (avatar ? avatar.nombre : nombreAlterno).charAt(0).toUpperCase());
 
         if (!avatar) {
@@ -139,6 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
         contenedor.appendChild(img);
     }
 
+    // Pinta nombre, correo, antigüedad y avatar; sin parámetros; no retorna valor.
     function pintarUsuario() {
         $("perfil-nombre").textContent = usuario.nombre;
         $("perfil-email").textContent = usuario.email;
@@ -152,6 +158,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const dialogo = $("dialogo-avatar");
     const contenedorOpciones = $("avatar-opciones");
 
+    // Construye las opciones del diálogo de avatar; sin parámetros; no retorna valor.
     function construirOpciones() {
         contenedorOpciones.textContent = "";
         AVATARES.forEach((avatar) => {
@@ -169,6 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Marca el avatar activo en el diálogo; sin parámetros; no retorna valor.
     function marcarSeleccionado() {
         contenedorOpciones.querySelectorAll(".avatar-opcion").forEach((boton) => {
             const activo = boton.dataset.id === avatarId;
@@ -186,6 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }).catch(() => { /* sin conexión: queda el respaldo local */ });
     }
 
+    // Guarda el avatar elegido y cierra el diálogo; recibe el avatar; no retorna valor.
     function elegirAvatar(avatar) {
         avatarId = avatar.id;
         guardar(CLAVES.avatar, avatarId);
@@ -195,6 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
         toast(`Ahora eres ${avatar.nombre}`);
     }
 
+    // Abre el diálogo de selección de avatar; sin parámetros; no retorna valor.
     function abrirDialogo() {
         marcarSeleccionado();
         if (typeof dialogo.showModal === "function") dialogo.showModal();
@@ -210,10 +220,12 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        6. CINEPOINTS: SALDO, MENSAJE Y PROGRESO
        ===================================================== */
+    // Anima un contador hasta un valor; recibe nodo y meta; no retorna valor.
     function animarNumero(nodo, hasta) {
         if (reducirMovimiento || hasta === 0) { nodo.textContent = String(hasta); return; }
         const inicio = performance.now();
         const duracion = 900;
+        // Dibuja un frame de la animación; recibe el tiempo; no retorna valor.
         function paso(ahora) {
             const t = Math.min((ahora - inicio) / duracion, 1);
             const suavizado = 1 - Math.pow(1 - t, 3); // ease-out
@@ -223,6 +235,7 @@ document.addEventListener("DOMContentLoaded", () => {
         requestAnimationFrame(paso);
     }
 
+    // Pinta cuántos puntos faltan para el próximo premio; sin parámetros; no retorna valor.
     function pintarMensajeSiguiente() {
         const meta = $("saldo-meta");
         meta.textContent = "";
@@ -238,6 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
         meta.appendChild(document.createTextNode(` para tu ${nombre}.`));
     }
 
+    // Pinta hitos y barra de progreso; sin parámetros; no retorna valor.
     function pintarProgreso() {
         const hitos = $("progreso-hitos");
         hitos.textContent = "";
@@ -259,6 +273,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // Refresca saldo, mensaje y progreso; sin parámetros; no retorna valor.
     function pintarPuntos() {
         animarNumero($("saldo-puntos"), puntos);
         pintarMensajeSiguiente();
@@ -270,12 +285,14 @@ document.addEventListener("DOMContentLoaded", () => {
        ===================================================== */
     const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin caracteres ambiguos
 
+    // Genera un código de premio; recibe prefijo; retorna 'PREFIJO-XXXX'.
     function generarCodigo(prefijo) {
         let sufijo = "";
         for (let i = 0; i < 4; i++) sufijo += ALFABETO.charAt(Math.floor(Math.random() * ALFABETO.length));
         return `${prefijo}-${sufijo}`;
     }
 
+    // Copia un código al portapapeles; recibe el texto; no retorna valor (async).
     async function copiar(texto) {
         try {
             await navigator.clipboard.writeText(texto);
@@ -294,6 +311,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    // Reclama un premio disponible; recibe premio y botón; no retorna valor.
     function reclamar(premio, boton) {
         if (puntos < premio.puntos || reclamados[premio.id]) return;
 
@@ -306,6 +324,7 @@ document.addEventListener("DOMContentLoaded", () => {
         toast(`¡Premio reclamado! Tu código: ${reclamados[premio.id]}`);
     }
 
+    // Crea el arte visual de un premio; recibe el premio; retorna el nodo.
     function crearVisual(premio) {
         const visual = el("div", `premio-visual tono-${premio.tono}`);
 
@@ -329,6 +348,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return visual;
     }
 
+    // Pinta la cuadrícula de premios; sin parámetros; no retorna valor.
     function pintarPremios() {
         const lista = $("premios-grid");
         lista.textContent = "";
@@ -370,6 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        8. ACTIVIDAD RECIENTE (la registra confirmar.js al acreditar puntos)
        ===================================================== */
+    // Pinta las compras recientes; sin parámetros; no retorna valor.
     function pintarActividad() {
         const lista = $("lista-actividad");
         const vacia = $("actividad-vacia");
@@ -402,6 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* =====================================================
        9. REFRESCO DE CINEPOINTS (/api/cinepoints.php)
        ===================================================== */
+    // Refresca CinePoints e historial desde la API; sin parámetros; no retorna valor (async).
     async function cargarCinepoints() {
         try {
             const respuesta = await fetch("api/cinepoints.php");

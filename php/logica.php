@@ -1,10 +1,10 @@
 <?php
 /**
  * Lógica de negocio pura: sin base de datos, sin sesión, sin HTML.
- * Totalmente apta para pruebas unitarias (tests/unitarias.php).
+ * Totalmente apta para pruebas unitarias (tests/CinefiloUnitTest.php).
  */
 
-/** Etiquetas de cada tipo de entrada (texto del ticket). */
+// Devuelve las etiquetas legibles de cada tipo de boleto; sin parámetros; retorna array<string,string>.
 function etiquetasBoletos(): array
 {
     return [
@@ -15,7 +15,7 @@ function etiquetasBoletos(): array
     ];
 }
 
-/** Suma total de boletos de una selección. */
+// Suma las cantidades de boletos; recibe array de cantidades; retorna el total entero.
 function contarBoletos(array $cantidades): int
 {
     $total = 0;
@@ -25,10 +25,7 @@ function contarBoletos(array $cantidades): int
     return $total;
 }
 
-/**
- * Valida las cantidades de boletos: solo claves válidas,
- * enteros no negativos y al menos un boleto.
- */
+// Valida claves permitidas y enteros no negativos con al menos un boleto; recibe cantidades; retorna bool.
 function validarCantidades(array $cantidades): bool
 {
     $permitidos = ['adulto', 'nino', 'tercera', 'discap'];
@@ -51,11 +48,7 @@ function validarCantidades(array $cantidades): bool
     return $suma >= 1;
 }
 
-/**
- * Cálculo único y autoritativo de montos (el servidor es la única fuente).
- *
- * @return array{boletos:int,boletos_monto:float,cargo:float,descuento:float,subtotal:float,itbms:float,total:float}
- */
+// Cálculo autoritativo de montos; recibe cantidades, precios, cargo, descuento e ITBMS; retorna array de totales.
 function calcularTotales(array $cantidades, array $precios, float $cargoServicio, float $descuento = 0.0, float $itbms = 0.07): array
 {
     $montoBoletos = 0.0;
@@ -85,28 +78,39 @@ function calcularTotales(array $cantidades, array $precios, float $cargoServicio
     ];
 }
 
-/** Código de reserva con el formato del diseño: CF-2026-9841. */
+// Construye el mapa de precios de una exhibición; recibe la fila con importes; retorna array tipo=>precio.
+function preciosDeExhibicion(array $exhibicion): array
+{
+    return [
+        'adulto'  => (float) ($exhibicion['importe_adultos'] ?? 0.0),
+        'nino'    => (float) ($exhibicion['importe_ninos'] ?? 0.0),
+        'tercera' => (float) ($exhibicion['importe_terceraedad'] ?? 0.0),
+        'discap'  => (float) ($exhibicion['importe_discapacidad'] ?? 0.0),
+    ];
+}
+
+// Genera un código de reserva con formato CF-AAAA-9999; recibe fecha opcional; retorna string.
 function generarCodigoReserva(?DateTimeInterface $fecha = null): string
 {
     $fecha = $fecha ?? new DateTimeImmutable();
     return sprintf('CF-%s-%04d', $fecha->format('Y'), random_int(1, 9999));
 }
 
-/** CinePoints ganados: +15 por boleto con tarjeta, +20 con Yappy. */
+// Calcula CinePoints ganados; recibe número de boletos y método; retorna puntos enteros.
 function puntosGanados(int $boletos, string $metodo): int
 {
     $porBoleto = $metodo === 'yappy' ? 20 : 15;
     return max(0, $boletos) * $porBoleto;
 }
 
-/** Etiqueta legible del formato de proyección de la función (2D / 3D). */
+// Normaliza la proyección a 2D/3D; recibe formato; retorna '2D' o '3D'.
 function etiquetaFormato(string $formato): string
 {
     $formato = strtoupper(trim($formato));
     return in_array($formato, ['2D', '3D'], true) ? $formato : '2D';
 }
 
-/** Etiqueta legible de la pista de audio/idioma de la función. */
+// Traduce la pista de audio a texto legible; recibe audio; retorna etiqueta.
 function etiquetaAudio(string $audio): string
 {
     $etiquetas = [
@@ -118,16 +122,13 @@ function etiquetaAudio(string $audio): string
     return $etiquetas[strtoupper(trim($audio))] ?? 'Subtitulada';
 }
 
-/** Etiqueta completa de la función (proyección + audio) para tickets y confirmaciones. */
+// Combina proyección y audio en una etiqueta; recibe ambos valores; retorna string.
 function etiquetaFuncion(string $formato, string $audio): string
 {
     return etiquetaFormato($formato) . ' · ' . etiquetaAudio($audio);
 }
 
-/**
- * Normaliza valores históricos/alias de audio a los valores de la BD
- * ('DOB' y 'SUBTITLE' fueron los nombres antiguos). Vacío si no es audio.
- */
+// Normaliza alias históricos de audio a los valores de la BD; recibe audio; retorna valor válido o ''.
 function normalizarAudio(string $audio): string
 {
     $alias = [
@@ -141,7 +142,7 @@ function normalizarAudio(string $audio): string
     return $alias[strtoupper(trim($audio))] ?? '';
 }
 
-/** '15:50:00' -> '03:50 p. m.' (o '3:50 p. m.' sin relleno). */
+// Convierte una hora 24h a 12h; recibe horario y si rellenar con cero; retorna string.
 function horaEn12Horas(string $horario, bool $rellenar = true): string
 {
     $partes = explode(':', substr($horario, 0, 5));
@@ -157,27 +158,27 @@ function horaEn12Horas(string $horario, bool $rellenar = true): string
     return sprintf($rellenar ? '%02d:%02d %s' : '%d:%02d %s', $hora12, $minuto, $sufijo);
 }
 
-/** Abreviatura de día en minúsculas: 'jue'. */
+// Abreviatura del día en minúsculas; recibe fecha; retorna 'jue'.
 function diaAbreviatura(string $fecha): string
 {
     $abrev = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
     return $abrev[(int) date('w', strtotime($fecha))];
 }
 
-/** Nombre completo del día en minúsculas: 'sábado'. */
+// Nombre completo del día en minúsculas; recibe fecha; retorna 'sábado'.
 function diaLargo(string $fecha): string
 {
     $dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
     return $dias[(int) date('w', strtotime($fecha))];
 }
 
-/** '2026-11-14' -> '14/11/2026'. */
+// Formatea una fecha como dd/mm/aaaa; recibe fecha; retorna string.
 function fechaSlash(string $fecha): string
 {
     return date('d/m/Y', strtotime($fecha));
 }
 
-/** '2026-10-03' -> 'Sáb 3 Oct 2026'. */
+// Formatea una fecha como 'Sáb 3 Oct 2026'; recibe fecha; retorna string.
 function fechaCortaEspanol(string $fecha): string
 {
     $abrev = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -193,23 +194,112 @@ function fechaCortaEspanol(string $fecha): string
     );
 }
 
-/** Etiqueta del banner de reserva: 'sábado, 14/11/2026 03:50 p. m.'. */
+// Etiqueta del banner de reserva; recibe fecha y horario; retorna 'sábado, 14/11/2026 03:50 p. m.'.
 function fechaEtiquetaBanner(string $fecha, string $horario): string
 {
     return diaLargo($fecha) . ', ' . fechaSlash($fecha) . ' ' . horaEn12Horas($horario, true);
 }
 
-/** 95 minutos -> '1:35'. */
+// Convierte minutos a horas:minutos; recibe minutos; retorna '1:35'.
 function duracionEnHoras(int $minutos): string
 {
     $minutos = max(0, $minutos);
     return sprintf('%d:%02d', intdiv($minutos, 60), $minutos % 60);
 }
 
-/**
- * Destino de redirección seguro (evita open redirect):
- * solo se permiten las páginas locales del proyecto.
- */
+// Valida un correo electrónico y su longitud; recibe correo; retorna bool.
+function esCorreoValido(string $correo): bool
+{
+    return filter_var($correo, FILTER_VALIDATE_EMAIL) !== false && mb_strlen($correo) <= 100;
+}
+
+// Valida la contraseña mínima del registro; recibe clave; retorna bool (8 caracteres o más).
+function contrasenaValida(string $clave): bool
+{
+    return mb_strlen($clave) >= 8;
+}
+
+// Valida los datos de registro; recibe nombre, correo, clave y confirmación; retorna lista de errores.
+function validarRegistro(string $nombre, string $correo, string $clave, string $confirmar): array
+{
+    $errores = [];
+
+    if (mb_strlen($nombre) < 2 || mb_strlen($nombre) > 100) {
+        $errores[] = 'Ingresa tu nombre completo.';
+    }
+    if (!esCorreoValido($correo)) {
+        $errores[] = 'Ingresa un correo electrónico válido.';
+    }
+    if (!contrasenaValida($clave)) {
+        $errores[] = 'La contraseña debe tener al menos 8 caracteres.';
+    }
+    if ($clave !== $confirmar) {
+        $errores[] = 'Las contraseñas no coinciden. Verifica ambos campos.';
+    }
+
+    return $errores;
+}
+
+// Algoritmo de Luhn; recibe solo dígitos; retorna true si el dígito de control es válido.
+function algoritmoLuhn(string $numero): bool
+{
+    if ($numero === '' || !ctype_digit($numero)) {
+        return false;
+    }
+
+    $suma = 0;
+    $doble = false;
+    for ($i = strlen($numero) - 1; $i >= 0; $i--) {
+        $digito = (int) $numero[$i];
+        if ($doble) {
+            $digito *= 2;
+            if ($digito > 9) {
+                $digito -= 9;
+            }
+        }
+        $suma += $digito;
+        $doble = !$doble;
+    }
+
+    return $suma % 10 === 0;
+}
+
+// Valida un celular Yappy panameño; recibe número; retorna true si son 8 dígitos y empieza con 6.
+function esYappyValido(string $numero): bool
+{
+    return preg_match('/^6\d{7}$/', $numero) === 1;
+}
+
+// Valida la forma de pago (tarjeta o Yappy); recibe método, número, vencimiento y CVV; retorna error o null.
+function validarFormaPago(string $metodo, string $numero, string $vencimiento, string $cvv): ?string
+{
+    if ($metodo === 'yappy') {
+        return esYappyValido($numero)
+            ? null
+            : 'Número de celular inválido. Ingresa un número válido.';
+    }
+
+    if (strlen($numero) < 15 || strlen($numero) > 16) {
+        return 'Número de tarjeta inválido. Verifica los datos e inténtalo de nuevo.';
+    }
+    if (!algoritmoLuhn($numero)) {
+        return 'Número de tarjeta inválido. Verifica los datos e inténtalo de nuevo.';
+    }
+    if (preg_match('/^(0[1-9]|1[0-2])\/\d{2}$/', $vencimiento) !== 1) {
+        return 'Fecha de vencimiento inválida o tarjeta vencida.';
+    }
+    [$mes, $anio] = explode('/', $vencimiento);
+    if (time() >= mktime(0, 0, 0, (int) $mes + 1, 1, 2000 + (int) $anio)) {
+        return 'Fecha de vencimiento inválida o tarjeta vencida.';
+    }
+    if (preg_match('/^\d{3,4}$/', $cvv) !== 1) {
+        return 'Código de seguridad (CVV) inválido.';
+    }
+
+    return null;
+}
+
+// Destino de redirección seguro; recibe destino y valor por defecto; retorna una ruta local permitida.
 function destinoSeguro(?string $destino, string $porDefecto = 'index.php'): string
 {
     if ($destino === null || $destino === '') {

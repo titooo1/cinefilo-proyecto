@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../php/sesion.php';
 require_once __DIR__ . '/../php/consultas.php';
 require_once __DIR__ . '/../php/logica.php';
+require_once __DIR__ . '/../php/bloqueos.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     responderJson(['ok' => false, 'mensaje' => 'Método no permitido.'], 405);
@@ -27,6 +28,8 @@ if (!validarCantidades($cantidades)) {
 }
 
 $totalBoletos = contarBoletos($cantidades);
+// Normaliza los códigos de asiento recibidos: recibe un código y devuelve su
+// versión en mayúsculas y sin espacios.
 $codigos = array_values(array_unique(array_map(function ($codigo) {
     return strtoupper(trim((string) $codigo));
 }, $codigos)));
@@ -37,10 +40,15 @@ if (count($codigos) !== $totalBoletos) {
 
 // Mapa de asientos reales de la sala de la función.
 $asientosSala = [];
+$idPorCodigo = [];
 foreach (asientosDeSala((int) $exhibicion['id_sala']) as $asiento) {
-    $asientosSala[$asiento['fila'] . $asiento['columna']] = $asiento;
+    $codigo = $asiento['fila'] . $asiento['columna'];
+    $asientosSala[$codigo] = $asiento;
+    $idPorCodigo[$codigo] = (int) $asiento['id_asiento'];
 }
-$ocupados = asientosOcupados($exhibicionId);
+
+// Los bloqueos de esta misma sesión no cuentan como ocupados.
+$ocupados = asientosOcupados($exhibicionId, tokenBloqueo());
 
 $validos = [];
 foreach ($codigos as $codigo) {
@@ -56,13 +64,17 @@ foreach ($codigos as $codigo) {
     $validos[] = $codigo;
 }
 
+// Reserva temporal de los asientos durante 7 minutos.
+if (!bloquearAsientos($exhibicionId, $idPorCodigo, $validos)) {
+    responderJson([
+        'ok'        => false,
+        'mensaje'   => 'Algunos asientos acaban de ser tomados. Elige otros.',
+        'redirigir' => 'reserva.php?exhibicion_id=' . $exhibicionId,
+    ], 409);
+}
+
 // Precios reales del tipo de sala (nunca se confía en el cliente).
-$precios = [
-    'adulto'  => (float) $exhibicion['importe_adultos'],
-    'nino'    => (float) $exhibicion['importe_ninos'],
-    'tercera' => (float) $exhibicion['importe_terceraedad'],
-    'discap'  => (float) $exhibicion['importe_discapacidad'],
-];
+$precios = preciosDeExhibicion($exhibicion);
 $totales = calcularTotales($cantidades, $precios, CINEFILO_CARGO_SERVICIO);
 
 $_SESSION['orden'] = [

@@ -8,6 +8,7 @@
 require_once __DIR__ . '/php/sesion.php';
 require_once __DIR__ . '/php/consultas.php';
 require_once __DIR__ . '/php/logica.php';
+require_once __DIR__ . '/php/bloqueos.php';
 
 $exhibicionId = (int) ($_GET['exhibicion_id'] ?? 0);
 $exhibicion = $exhibicionId > 0 ? obtenerExhibicion($exhibicionId) : null;
@@ -21,15 +22,10 @@ if ($exhibicion === null) {
 }
 
 // Precios reales del tipo de sala de la función.
-$precios = [
-    'adulto'  => (float) $exhibicion['importe_adultos'],
-    'nino'    => (float) $exhibicion['importe_ninos'],
-    'tercera' => (float) $exhibicion['importe_terceraedad'],
-    'discap'  => (float) $exhibicion['importe_discapacidad'],
-];
+$precios = preciosDeExhibicion($exhibicion);
 
-// Asientos de la sala con su estado de ocupación.
-$ocupados = asientosOcupados($exhibicionId);
+// Asientos de la sala con su estado de ocupación (los bloqueos propios no cuentan).
+$ocupados = asientosOcupados($exhibicionId, tokenBloqueo());
 $listaAsientos = [];
 foreach (asientosDeSala((int) $exhibicion['id_sala']) as $asiento) {
     $codigo = $asiento['fila'] . $asiento['columna'];
@@ -57,6 +53,7 @@ $datosReserva = [
     'asientos'      => $listaAsientos,
 ];
 
+// Formatea un monto como moneda; recibe valor numérico; retorna '$0.00'.
 $moneda = function ($valor) {
     return '$' . number_format((float) $valor, 2, '.', '');
 };
@@ -107,7 +104,7 @@ $moneda = function ($valor) {
   <section class="banner-reserva-pelicula">
     <div class="contenedor-reserva-info">
       <div class="mini-poster-cuadrado">
-        <img src="<?= htmlspecialchars($exhibicion['poster']) ?>" alt="Poster <?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='https://picsum.photos/id/1015/120/170'">
+        <img src="<?= htmlspecialchars($exhibicion['poster']) ?>" alt="Poster <?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='assets/img/avengerendgame.jpg'">
       </div>
       <div class="detalles-reserva-pelicula">
         <h1 id="reserva-titulo-pelicula"><?= htmlspecialchars($exhibicion['nombre_pelicula']) ?></h1>

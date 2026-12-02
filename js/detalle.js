@@ -63,6 +63,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return String(hora).padStart(2, '0') + ':' + minuto + ' ' + sufijo;
   }
 
+  // Pinta los botones de horario; recibe la lista de funciones; no retorna valor.
   function pintarHorarios(horarios) {
     grupoHoras.textContent = '';
 
@@ -83,6 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Pide los horarios a la API según la selección; sin parámetros; no retorna valor (async).
   async function cargarHorarios() {
     const parametros = new URLSearchParams({
       pelicula_id: String(peliculaId),
@@ -104,10 +106,11 @@ document.addEventListener('DOMContentLoaded', () => {
         grupoHoras.textContent = datos.mensaje || 'No se pudieron cargar los horarios.';
       }
     } catch (error) {
-      grupoHoras.textContent = 'Sin conexión con el servidor. Verifica que XAMPP esté activo.';
+      grupoHoras.textContent = 'No se pudo conectar en este momento. Inténtalo de nuevo.';
     }
   }
 
+  // Muestra los horarios cuando cine, formato, audio y fecha están elegidos; sin parámetros; no retorna valor.
   function evaluarDespliegue() {
     if (seleccion.cine && seleccion.formato && seleccion.audio && seleccion.fecha) {
       const opcion = selectorCine.options[selectorCine.selectedIndex];

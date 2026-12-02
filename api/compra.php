@@ -8,65 +8,9 @@
 require_once __DIR__ . '/../php/sesion.php';
 require_once __DIR__ . '/../php/consultas.php';
 require_once __DIR__ . '/../php/logica.php';
+require_once __DIR__ . '/../php/bloqueos.php';
 
 $accion = (string) ($_REQUEST['accion'] ?? '');
-
-// ---------------------------------------------------------------------
-// Validación estricta de la forma de pago (espejo de js/pago.js).
-// El número de tarjeta/celular solo viaja para comprobarse aquí: no se guarda.
-// ---------------------------------------------------------------------
-
-/** Algoritmo de Luhn: comprueba el dígito de control de un número de tarjeta. */
-function algoritmoLuhn(string $numero): bool
-{
-    $suma = 0;
-    $doble = false;
-    for ($i = strlen($numero) - 1; $i >= 0; $i--) {
-        $digito = (int) $numero[$i];
-        if ($doble) {
-            $digito *= 2;
-            if ($digito > 9) {
-                $digito -= 9;
-            }
-        }
-        $suma += $digito;
-        $doble = !$doble;
-    }
-    return $suma % 10 === 0;
-}
-
-/**
- * Valida los datos enviados por el cliente.
- *
- * @return string|null mensaje de error, o null si la forma de pago es válida
- */
-function validarFormaPago(string $metodo, string $numero, string $vencimiento, string $cvv): ?string
-{
-    if ($metodo === 'yappy') {
-        return preg_match('/^6\d{7}$/', $numero) === 1
-            ? null
-            : 'Ingresa un número celular Yappy válido de Panamá (8 dígitos empezando con 6).';
-    }
-
-    if (strlen($numero) < 15 || strlen($numero) > 16) {
-        return 'Ingresa un número de tarjeta válido (15 o 16 dígitos).';
-    }
-    if (!algoritmoLuhn($numero)) {
-        return 'El número de tarjeta no es válido: revisa el dígito de control (Algoritmo de Luhn).';
-    }
-    if (preg_match('/^(0[1-9]|1[0-2])\/\d{2}$/', $vencimiento) !== 1) {
-        return 'Ingresa una fecha de vencimiento válida (MM/AA) con mes entre 01 y 12.';
-    }
-    [$mes, $anio] = explode('/', $vencimiento);
-    if (time() >= mktime(0, 0, 0, (int) $mes + 1, 1, 2000 + (int) $anio)) {
-        return 'La tarjeta está vencida. Ingresa una fecha de vencimiento válida.';
-    }
-    if (preg_match('/^\d{3,4}$/', $cvv) !== 1) {
-        return 'Ingresa un código de seguridad (CVV) de 3 o 4 dígitos.';
-    }
-
-    return null;
-}
 
 // ---------------------------------------------------------------------
 // Validación de cupón (el descuento lo calcula el servidor).
@@ -173,7 +117,7 @@ if ($accion === 'confirmar') {
     if ($titular === '') {
         $titular = 'Cliente CINEFILO';
     }
-    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if ($email !== '' && !esCorreoValido($email)) {
         responderJson(['ok' => false, 'mensaje' => 'El correo electrónico no es válido.'], 400);
     }
 
@@ -181,8 +125,8 @@ if ($accion === 'confirmar') {
     $ultimos4 = substr($numeroPago, -4);
     $metodoTexto = $metodo === 'tarjeta' ? 'Visa **** ' . $ultimos4 : 'Yappy **** ' . $ultimos4;
 
-    // Los asientos deben seguir libres.
-    $ocupados = asientosOcupados((int) $orden['exhibicion_id']);
+    // Los asientos deben seguir libres (se excluyen los bloqueos de esta sesión).
+    $ocupados = asientosOcupados((int) $orden['exhibicion_id'], tokenBloqueo());
     foreach ($orden['asientos'] as $codigo) {
         if (isset($ocupados[$codigo])) {
             responderJson([
@@ -191,6 +135,15 @@ if ($accion === 'confirmar') {
                 'redirigir' => 'reserva.php?exhibicion_id=' . (int) $orden['exhibicion_id'],
             ], 409);
         }
+    }
+
+    // El bloqueo de 7 minutos debe seguir vigente antes de cobrar.
+    if (!bloqueoOrdenVigente($orden)) {
+        responderJson([
+            'ok'        => false,
+            'mensaje'   => 'El tiempo para completar la compra expiró. Vuelve a seleccionar tus asientos.',
+            'redirigir' => 'reserva.php?exhibicion_id=' . (int) $orden['exhibicion_id'],
+        ], 409);
     }
 
     $exhibicion = obtenerExhibicion((int) $orden['exhibicion_id']);
@@ -220,7 +173,7 @@ if ($accion === 'confirmar') {
             (int) ($cantidades['nino'] ?? 0),
             (int) ($cantidades['tercera'] ?? 0),
             (int) ($cantidades['discap'] ?? 0),
-            $totales['boletos_monto'],
+            $totales['subtotal'],
             $totales['descuento'],
             $totales['cargo'],
             $totales['itbms'],
@@ -230,19 +183,23 @@ if ($accion === 'confirmar') {
         ]);
         $idBoleto = (int) $db->lastInsertId();
 
-        // Un asiento por reserva: la restricción UNIQUE impide el doble bloqueo.
+        // Convierte los bloqueos PENDIENTES de esta sesión en asientos CONFIRMADOS.
         $asientosSala = [];
         foreach (asientosDeSala((int) $exhibicion['id_sala']) as $asiento) {
             $asientosSala[$asiento['fila'] . $asiento['columna']] = (int) $asiento['id_asiento'];
         }
 
-        $stmtReserva = $db->prepare('INSERT INTO reserva (id_boleto, id_asiento, id_exhibicion) VALUES (?, ?, ?)');
+        $idsAsientos = [];
         foreach ($orden['asientos'] as $codigo) {
             $idAsiento = $asientosSala[$codigo] ?? 0;
             if ($idAsiento === 0) {
                 throw new RuntimeException('Asiento inválido.');
             }
-            $stmtReserva->execute([$idBoleto, $idAsiento, (int) $orden['exhibicion_id']]);
+            $idsAsientos[] = $idAsiento;
+        }
+
+        if (!confirmarBloqueos($idBoleto, (int) $orden['exhibicion_id'], $idsAsientos)) {
+            throw new RuntimeException('El bloqueo de asientos expiró.');
         }
 
         // Acreditación de CinePoints solo para usuarios con sesión.
@@ -260,6 +217,13 @@ if ($accion === 'confirmar') {
             responderJson([
                 'ok'        => false,
                 'mensaje'   => 'Algunos de los asientos ya fueron reservados. Elige otros asientos.',
+                'redirigir' => 'reserva.php?exhibicion_id=' . (int) $orden['exhibicion_id'],
+            ], 409);
+        }
+        if ($e instanceof RuntimeException) {
+            responderJson([
+                'ok'        => false,
+                'mensaje'   => 'El tiempo para completar la compra expiró. Vuelve a seleccionar tus asientos.',
                 'redirigir' => 'reserva.php?exhibicion_id=' . (int) $orden['exhibicion_id'],
             ], 409);
         }

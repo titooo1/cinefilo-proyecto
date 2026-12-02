@@ -24,16 +24,16 @@ $exhibicion = $idExhibicion > 0 ? obtenerExhibicion($idExhibicion) : obtenerExhi
 if (!$exhibicion) {
     $exhibicion = [
         'nombre_pelicula'  => 'Resident Evil: Noche Cero',
-        'nombre_sucursal'  => 'CINEFILO METROMALL',
-        'nombre_sala'      => 'Sala 8',
+        'nombre_sucursal'  => 'CINEFILO DON BOSCO',
+        'nombre_sala'      => 'Sala 1',
         'fecha'            => '2026-10-03',
         'horario'          => '15:50:00',
         'formato'          => '2D',
         'audio'            => 'DOBLADA',
-        'tipo_sala'        => 'Premium',
+        'tipo_sala'        => 'Estandar',
         'clasificacion'    => 'B15',
         'poster'           => 'assets/img/bannerRE_peli.jpg',
-        'importe_adultos'  => 6.50
+        'importe_adultos'  => 4.00
     ];
 }
 
@@ -114,7 +114,7 @@ $datosOrden = [
     <section class="banner-reserva-pelicula">
         <div class="contenedor-reserva-info">
             <div class="mini-poster-cuadrado">
-                <img src="<?= htmlspecialchars($imagenBanner) ?>" alt="<?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='https://picsum.photos/id/1015/1400/420'">
+                <img src="<?= htmlspecialchars($imagenBanner) ?>" alt="<?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='assets/img/avengerendgame.jpg'">
             </div>
             <div class="detalles-reserva-pelicula">
                 <h1><?= htmlspecialchars($exhibicion['nombre_pelicula']) ?></h1>

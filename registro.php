@@ -103,14 +103,12 @@ $mostrarIconoUsuario = false;
         </div>
 
         <button type="submit" class="boton-auth primario">Crear cuenta</button>
+        <p class="error-formulario" id="error-registro" role="alert"></p>
       </form>
 
       <!-- Conmutación al inicio de sesión mediante enlace estilizado al pie -->
       <button type="button" class="enlace-auth" id="btn-volver-ingreso">¿Ya tienes cuenta? Inicia sesión</button>
     </section>
-
-    <!-- Mensaje de estado integrado (sin ventanas emergentes) -->
-    <p class="mensaje-estado-auth" id="mensaje-estado-auth" role="status" aria-live="polite"></p>
 
   </main>
 

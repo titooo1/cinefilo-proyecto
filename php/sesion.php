@@ -14,15 +14,12 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-/** Usuario autenticado en la sesión actual (o null). */
+// Devuelve el usuario autenticado o null; sin parámetros; retorna array con id/nombre/correo.
 function usuarioSesion(): ?array
 {
     $usuario = $_SESSION['usuario'] ?? null;
 
-    // Blindaje de integridad: si la sesión guardó un string u otro tipo
-    // (datos heredados de una versión anterior), no se puede devolver como
-    // ?array y PHP lanzaría un TypeError fatal. Se descarta y se trata como
-    // invitado.
+    // Blindaje de integridad: datos heredados que no sean array se descartan.
     if (!is_array($usuario)) {
         unset($_SESSION['usuario']);
         return null;
@@ -31,7 +28,7 @@ function usuarioSesion(): ?array
     return $usuario;
 }
 
-/** Regenera el ID de sesión e inicia la sesión del usuario. */
+// Inicia la sesión del usuario; recibe fila de cliente; no retorna valor.
 function iniciarSesionUsuario(array $usuario): void
 {
     session_regenerate_id(true);
@@ -42,7 +39,7 @@ function iniciarSesionUsuario(array $usuario): void
     ];
 }
 
-/** Cierra y destruye la sesión actual. */
+// Cierra y destruye la sesión actual; sin parámetros; no retorna valor.
 function cerrarSesionUsuario(): void
 {
     $_SESSION = [];
@@ -55,7 +52,7 @@ function cerrarSesionUsuario(): void
     session_destroy();
 }
 
-/** Responde un JSON limpio y finaliza la petición. */
+// Responde JSON y finaliza la petición; recibe datos y código HTTP; no retorna valor.
 function responderJson(array $datos, int $codigo = 200): void
 {
     http_response_code($codigo);
@@ -64,7 +61,7 @@ function responderJson(array $datos, int $codigo = 200): void
     exit;
 }
 
-/** Lee el cuerpo JSON de la petición (con respaldo en $_POST). */
+// Lee el cuerpo JSON de la petición; sin parámetros; retorna array (vacío si no hay JSON válido).
 function cuerpoJson(): array
 {
     $crudo = file_get_contents('php://input');
@@ -76,7 +73,7 @@ function cuerpoJson(): array
     return is_array($datos) ? $datos : [];
 }
 
-/** Exige usuario autenticado en un endpoint JSON (401 si no hay sesión). */
+// Exige usuario autenticado en un endpoint; sin parámetros; retorna el usuario o responde 401.
 function exigirUsuarioApi(): array
 {
     $usuario = usuarioSesion();
@@ -86,7 +83,7 @@ function exigirUsuarioApi(): array
     return $usuario;
 }
 
-/** Exige sesión en una vista HTML (redirige al inicio de sesión). */
+// Exige sesión en una vista HTML; recibe destino; redirige al login si no hay sesión.
 function exigirSesionVista(string $destino = 'perfil.php'): void
 {
     if (usuarioSesion() === null) {

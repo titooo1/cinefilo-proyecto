@@ -32,6 +32,7 @@ const ICONO_ACOMPANANTE = `
     <circle cx="12.5" cy="15.5" r="5.5"></circle>
   </svg>`;
 
+// Genera el SVG de una butaca; recibe el contenido interno; retorna la cadena SVG.
 function crearButacaSVG(contenidoInterno) {
   return `
     <svg viewBox="0 0 32 26" aria-hidden="true">
@@ -43,6 +44,7 @@ function crearButacaSVG(contenidoInterno) {
     </svg>`;
 }
 
+// Genera el texto SVG del número de asiento; recibe el número; retorna la cadena SVG.
 function crearNumeroAsiento(numero) {
   return `<text class="numero-asiento" x="16" y="9" text-anchor="middle" dominant-baseline="middle">${numero}</text>`;
 }
@@ -51,6 +53,7 @@ let pasoActual = 1;
 let totalBoletosComprados = 0;
 let asientosSeleccionados = [];
 
+// Oculta el modal de sesión/invitado; sin parámetros; no retorna valor.
 function cerrarModalInvitado() {
   const modal = document.getElementById('modal-cinefilitos');
   if (modal) {
@@ -58,6 +61,7 @@ function cerrarModalInvitado() {
   }
 }
 
+// Suma o resta boletos de un tipo; recibe tipo y cambio; no retorna valor.
 function cambiarCantidadBoleto(tipo, cambio) {
   const cantidadActual = Number(cantidades[tipo]) || 0;
   cantidades[tipo] = Math.max(0, cantidadActual + cambio);
@@ -65,6 +69,7 @@ function cambiarCantidadBoleto(tipo, cambio) {
   actualizarResumenTotales();
 }
 
+// Actualiza contador, monto y botones según el paso actual; sin parámetros; no retorna valor.
 function actualizarResumenTotales() {
   totalBoletosComprados = cantidades.adulto + cantidades.nino + cantidades.tercera + cantidades.discap;
   const montoTotal = (cantidades.adulto * PRECIOS.adulto) +
@@ -100,6 +105,7 @@ function actualizarResumenTotales() {
   }
 }
 
+// Avanza de entradas a asientos o guarda la orden; sin parámetros; no retorna valor.
 function avanzarAAsientos() {
   if (pasoActual === 1) {
     if (totalBoletosComprados === 0) return;
@@ -146,10 +152,11 @@ async function guardarOrdenEnSesion() {
     // 409 = algún asiento ya fue tomado: se recarga para ver el mapa actualizado.
     if (respuesta.status === 409) window.location.reload();
   } catch (error) {
-    alert('Sin conexión con el servidor. Verifica que XAMPP esté activo.');
+    alert('No se pudo conectar en este momento. Inténtalo de nuevo.');
   }
 }
 
+// Retrocede un paso o cancela la selección; sin parámetros; no retorna valor.
 function ejecutarAccionRegresar() {
   if (pasoActual === 1) {
     if (totalBoletosComprados > 0) {
@@ -240,6 +247,7 @@ function construirMapaSala() {
   });
 }
 
+// Aplica la animación de rechazo a un asiento; recibe el elemento; no retorna valor.
 function aplicarAnimacionShake(elemento) {
   elemento.classList.remove('shake');
   void elemento.offsetWidth;
@@ -247,6 +255,7 @@ function aplicarAnimacionShake(elemento) {
   elemento.addEventListener('animationend', () => elemento.classList.remove('shake'), { once: true });
 }
 
+// Alterna la selección de un asiento respetando el límite; recibe botón y código; no retorna valor.
 function toggleSeleccionAsiento(btnElement, codigo) {
   if (btnElement.classList.contains('seleccionado')) {
     btnElement.classList.remove('seleccionado');

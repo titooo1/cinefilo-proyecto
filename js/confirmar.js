@@ -10,6 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (reproducir && typeof reproducir.catch === "function") reproducir.catch(() => {});
 
         const fuente = video.querySelector("source");
+        // Oculta el video si no carga; sin parámetros; no retorna valor.
         const avisarError = () => {
             console.warn("No se pudo cargar el video de carga en: " + (fuente ? fuente.getAttribute("src") : ""));
             const caja = video.closest(".contenedor-mascota-carga");
@@ -27,6 +28,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const reducirMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const DURACION_PASO = reducirMovimiento ? 200 : 1200;
 
+    // Muestra el resumen y oculta la carga; sin parámetros; no retorna valor.
     function mostrarResumen() {
         if (zonaCarga) zonaCarga.classList.add("terminada");
         if (zonaResumen) zonaResumen.classList.add("listo");
@@ -36,6 +38,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (titulo) titulo.focus({ preventScroll: true });
     }
 
+    // Ejecuta la animación del paso i; recibe el índice; no retorna valor.
     function ejecutarPaso(i) {
         if (i >= pasos.length) {
             setTimeout(mostrarResumen, reducirMovimiento ? 0 : 400);

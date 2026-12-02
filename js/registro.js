@@ -8,20 +8,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnVolverIngreso = document.getElementById('btn-volver-ingreso');
   const formularioIngreso = document.getElementById('formulario-ingreso');
   const formularioRegistro = document.getElementById('formulario-registro');
-  const mensajeEstado = document.getElementById('mensaje-estado-auth');
   const errorIngreso = document.getElementById('error-ingreso');
-
-  function mostrarMensajeAuth(texto) {
-    if (!mensajeEstado) return;
-    mensajeEstado.textContent = texto;
-    mensajeEstado.classList.add('visible');
-  }
-
-  function limpiarMensajeAuth() {
-    if (!mensajeEstado) return;
-    mensajeEstado.textContent = '';
-    mensajeEstado.classList.remove('visible');
-  }
+  const errorRegistro = document.getElementById('error-registro');
 
   // Error de acceso: texto rojo dentro del formulario, justo bajo el botón.
   function mostrarErrorIngreso(texto) {
@@ -29,9 +17,21 @@ document.addEventListener('DOMContentLoaded', () => {
     errorIngreso.textContent = texto;
   }
 
+  // Muestra el error del formulario de registro en línea; recibe texto; no retorna valor.
+  function mostrarErrorRegistro(texto) {
+    if (errorRegistro) errorRegistro.textContent = texto;
+  }
+
+  // Limpia el error del formulario de ingreso; sin parámetros; no retorna valor.
   function limpiarErrorIngreso() {
     if (!errorIngreso) return;
     errorIngreso.textContent = '';
+  }
+
+  // Limpia el error del formulario de registro; sin parámetros; no retorna valor.
+  function limpiarErrorRegistro() {
+    if (!errorRegistro) return;
+    errorRegistro.textContent = '';
   }
 
   // Conmuta entre la vista de inicio de sesión y la de creación de cuenta.
@@ -47,7 +47,6 @@ document.addEventListener('DOMContentLoaded', () => {
       vistaRegistro.classList.toggle('oculto', esIngreso);
     }
 
-    limpiarMensajeAuth();
     limpiarErrorIngreso();
 
     // El foco pasa al primer campo de la vista mostrada.
@@ -77,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cambiarFormulario('ingreso');
   });
 
+  // Envía el formulario a la API; recibe evento y acción (login/registro); no retorna valor (async).
   async function manejarEnvio(evento, accion) {
     evento.preventDefault();
     const formulario = evento.target;
@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const clave = document.getElementById('clave-registro');
     const confirmarClave = document.getElementById('confirmar-clave-registro');
     if (accion === 'registro' && clave && confirmarClave && clave.value !== confirmarClave.value) {
-      mostrarMensajeAuth('Las contraseñas no coinciden. Verifica ambos campos.');
+      mostrarErrorRegistro('Las contraseñas no coinciden. Verifica ambos campos.');
       return;
     }
 
@@ -102,15 +102,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (redirigir) datos.redirigir = redirigir;
 
     const botones = formulario.querySelectorAll('button[type="submit"]');
-    const esAcceso = accion === 'login';
     botones.forEach(boton => { boton.disabled = true; });
     limpiarErrorIngreso();
-
-    // El registro informa del proceso; el acceso no muestra pantalla intermedia
-    // y redirige en cuanto el servidor valida.
-    if (!esAcceso) {
-      mostrarMensajeAuth('Creando tu cuenta...');
-    }
 
     try {
       const respuesta = await fetch('api/auth.php?accion=' + accion, {
@@ -121,26 +114,23 @@ document.addEventListener('DOMContentLoaded', () => {
       const resultado = await respuesta.json();
 
       if (resultado.ok) {
-        if (!esAcceso) {
-          mostrarMensajeAuth(resultado.mensaje + ' Redirigiendo...');
-        }
-        // Respeta data.redirigir (p. ej. volver a reserva.php?exhibicion_id=...).
-        window.location.href = resultado.redirigir || 'index.php';
+        // Redirige directo al destino que el servidor indica.
+        window.location.href = resultado.redirigir || 'perfil.php';
         return;
       }
 
       const texto = resultado.mensaje || 'No se pudo completar la operación.';
-      if (esAcceso) {
-        mostrarErrorIngreso(texto);
+      if (accion === 'registro') {
+        mostrarErrorRegistro(texto);
       } else {
-        mostrarMensajeAuth(texto);
+        mostrarErrorIngreso(texto);
       }
     } catch (error) {
-      const texto = 'Sin conexión con el servidor. Verifica que XAMPP esté activo.';
-      if (esAcceso) {
-        mostrarErrorIngreso(texto);
+      const texto = 'No se pudo conectar en este momento. Inténtalo de nuevo.';
+      if (accion === 'registro') {
+        mostrarErrorRegistro(texto);
       } else {
-        mostrarMensajeAuth(texto);
+        mostrarErrorIngreso(texto);
       }
     } finally {
       botones.forEach(boton => { boton.disabled = false; });
@@ -149,6 +139,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // El error de acceso desaparece en cuanto el usuario vuelve a escribir.
   formularioIngreso?.addEventListener('input', limpiarErrorIngreso);
+  formularioRegistro?.addEventListener('input', limpiarErrorRegistro);
 
   formularioIngreso?.addEventListener('submit', evento => {
     manejarEnvio(evento, 'login');
