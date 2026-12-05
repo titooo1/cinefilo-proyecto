@@ -8,6 +8,7 @@
 require_once __DIR__ . '/php/sesion.php';
 require_once __DIR__ . '/php/logica.php';
 require_once __DIR__ . '/php/consultas.php';
+require_once __DIR__ . '/php/bloqueos.php';
 
 // Sin orden en la sesión no hay pasarela: se vuelve a la selección.
 $orden = $_SESSION['orden'] ?? null;
@@ -16,6 +17,9 @@ if ($orden === null) {
     exit;
 }
 
+// Segundos exactos que quedan del bloqueo global de 7 minutos (origen: api/orden.php).
+$segundosRestantes = segundosRestantesOrden($orden);
+
 // Exhibición de la orden en curso (respaldo: la destacada por defecto).
 $idExhibicion = (int) ($orden['exhibicion_id'] ?? 0);
 $exhibicion = $idExhibicion > 0 ? obtenerExhibicion($idExhibicion) : obtenerExhibicionDestacada();
@@ -23,16 +27,16 @@ $exhibicion = $idExhibicion > 0 ? obtenerExhibicion($idExhibicion) : obtenerExhi
 // Respaldo de seguridad si la BD no retorna registros
 if (!$exhibicion) {
     $exhibicion = [
-        'nombre_pelicula'  => 'Resident Evil: Noche Cero',
+        'nombre_pelicula'  => 'Avengers: Doomsday',
         'nombre_sucursal'  => 'CINEFILO DON BOSCO',
         'nombre_sala'      => 'Sala 1',
-        'fecha'            => '2026-10-03',
+        'fecha'            => '2026-10-10',
         'horario'          => '15:50:00',
         'formato'          => '2D',
         'audio'            => 'DOBLADA',
         'tipo_sala'        => 'Estandar',
         'clasificacion'    => 'B15',
-        'poster'           => 'assets/img/bannerRE_peli.jpg',
+        'poster'           => 'assets/img/bannerdoomsday.jpg',
         'importe_adultos'  => 4.00
     ];
 }
@@ -47,10 +51,10 @@ $partesNombre   = $nombreCompleto !== '' ? explode(' ', $nombreCompleto, 2) : []
 $nombreForm     = $partesNombre[0] ?? '';
 $apellidoForm   = $partesNombre[1] ?? '';
 
-// Imagen del banner: el diseño usa el banner de la película destacada.
-$imagenBanner = ($exhibicion['categoria'] ?? '') === 'destacada'
-    ? 'assets/img/bannerRE_peli.jpg'
-    : ($exhibicion['poster'] ?? 'assets/img/bannerRE_peli.jpg');
+// Imagen del banner: usa el banner de la pelicula de la exhibicion o el poster de respaldo.
+$imagenBanner = $exhibicion['banner']
+    ?? $exhibicion['poster']
+    ?? 'assets/img/bannerdoomsday.jpg';
 
 // Montos de la orden: recalculados en el servidor (nunca desde el cliente).
 $totales     = $orden['totales'] ?? null;
@@ -76,10 +80,11 @@ foreach (($orden['cantidades'] ?? []) as $tipo => $cantidad) {
 
 $numeroAsientos = count($orden['asientos'] ?? []);
 $datosOrden = [
-    'exhibicion_id' => $idExhibicion,
-    'totales'       => $totales,
-    'totalesBase'   => $totalesBase,
-    'cupon'         => $orden['cupon']['codigo'] ?? null,
+    'exhibicion_id'     => $idExhibicion,
+    'totales'           => $totales,
+    'totalesBase'       => $totalesBase,
+    'cupon'             => $orden['cupon']['codigo'] ?? null,
+    'segundos_restantes' => $segundosRestantes,
 ];
 ?>
 <!DOCTYPE html>
@@ -88,42 +93,29 @@ $datosOrden = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CINEFILO - Pasarela de Pago</title>
+    <link rel="icon" type="image/png" href="assets/img/cinefilologo.png?v=6">
     <!-- Hojas de estilo fundamentales -->
     <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
     <link rel="stylesheet" href="css/pago.css?v=<?= filemtime(__DIR__ . '/css/pago.css') ?>">
+    <link rel="stylesheet" href="css/global.css?v=<?= filemtime(__DIR__ . '/css/global.css') ?>">
 </head>
 <body class="body-pago">
 
-    <!-- HEADER DEL PROYECTO -->
-    <header class="header-reserva">
-        <div class="contenedor-nav-reserva">
-            <a href="index.php" class="logo">CINE<span>FILO</span></a>
-            <div class="pasos-compra-header">
-                <a href="index.php" class="paso-item">ENTRADAS</a>
-                <span class="flecha">&gt;</span>
-                <a href="reserva.php" class="paso-item">ASIENTOS</a>
-                <span class="flecha">&gt;</span>
-                <span class="paso-item activo">PAGO</span>
-                <span class="flecha">&gt;</span>
-                <span class="paso-item">CONFIRMACIÓN</span>
-            </div>
-        </div>
-    </header>
-
-    <!-- BANNER DE PELÍCULA -->
-    <section class="banner-reserva-pelicula">
-        <div class="contenedor-reserva-info">
-            <div class="mini-poster-cuadrado">
-                <img src="<?= htmlspecialchars($imagenBanner) ?>" alt="<?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='assets/img/avengerendgame.jpg'">
-            </div>
-            <div class="detalles-reserva-pelicula">
-                <h1><?= htmlspecialchars($exhibicion['nombre_pelicula']) ?></h1>
-                <p><?= htmlspecialchars($exhibicion['nombre_sucursal']) ?>, <?= htmlspecialchars($exhibicion['nombre_sala']) ?></p>
-                <p><?= htmlspecialchars(fechaEtiquetaBanner($exhibicion['fecha'], $exhibicion['horario'])) ?></p>
-                <p>Clasificación: <?= htmlspecialchars($exhibicion['clasificacion']) ?></p>
-            </div>
-        </div>
-    </section>
+    <?php
+    // Header de pasos con la franja panorámica de la película de la orden.
+    $pasoActual = 3;
+    $pelicula = [
+        'poster' => $exhibicion['poster'] ?? $imagenBanner,
+        'banner' => $imagenBanner,
+        'titulo' => $exhibicion['nombre_pelicula'],
+        'meta'   => $exhibicion['nombre_sucursal'] . ', '
+                    . etiquetaSala($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')
+                    . ' · ' . fechaEtiquetaBanner($exhibicion['fecha'], $exhibicion['horario'])
+                    . ' · ' . etiquetaFuncion($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')
+                    . ' · Clasificación: ' . $exhibicion['clasificacion'],
+    ];
+    require __DIR__ . '/php/header-pasos.php';
+    ?>
 
     <!-- CUERPO PRINCIPAL -->
     <main class="contenedor-pago-principal">
@@ -131,11 +123,13 @@ $datosOrden = [
         <!-- Banner Temporizador -->
         <div class="banner-timer-azul" id="banner-timer">
             <p id="timer-mensaje">El/los asiento/s que ha seleccionado se reservarán sólo durante 7 minutos. 
-               <strong>Tiempo restante: <span id="timer">07:00</span></strong>
+               <strong>Tiempo restante: <span id="timer"><?= sprintf('%02d:%02d', intdiv($segundosRestantes, 60), $segundosRestantes % 60) ?></span></strong>
             </p>
         </div>
 
-        <form id="form-pago" class="grid-pago-proporcional" action="confirmar.php" method="POST">
+        <form id="form-pago" class="grid-pago-proporcional" action="confirmar.php" method="POST" novalidate>
+            <!-- Segundos heredados del bloqueo global; el servidor los recalcula igualmente. -->
+            <input type="hidden" name="segundos_restantes" value="<?= (int) $segundosRestantes ?>">
             
             <!-- ============ COLUMNA IZQUIERDA: FORMULARIO ============ -->
             <div class="columna-formulario">
@@ -279,8 +273,8 @@ $datosOrden = [
                         <p class="msg-feedback error oculto" id="error-pago" role="alert"></p>
 
                         <label class="checkbox-legal-fuera">
-                            <input type="checkbox" required>
-                            <span>He leído y acepto los <a href="#">Términos y Condiciones</a> y el <a href="#">Aviso de Privacidad</a></span>
+                            <input type="checkbox" id="acepta-terminos-pago" required>
+                            <span>He leído y acepto los <a href="assets/docs/terminos-condiciones.pdf" target="_blank" rel="noopener noreferrer">Términos y Condiciones</a> y el <a href="assets/docs/aviso-privacidad.pdf" target="_blank" rel="noopener noreferrer">Aviso de Privacidad</a></span>
                         </label>
                     </section>
                 </div>
@@ -292,13 +286,13 @@ $datosOrden = [
                     
                     <div class="ticket-seccion-peli">
                         <h3 class="peli-titulo-ticket"><?= htmlspecialchars($exhibicion['nombre_pelicula']) ?></h3>
-                        <p class="ubicacion-ticket"><?= htmlspecialchars($exhibicion['nombre_sucursal']) ?> · <?= htmlspecialchars($exhibicion['nombre_sala']) ?></p>
+                        <p class="ubicacion-ticket"><?= htmlspecialchars($exhibicion['nombre_sucursal']) ?> · <?= htmlspecialchars(etiquetaSala($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')) ?></p>
                     </div>
 
                     <dl class="ticket-meta">
                         <div><dt>Fecha</dt><dd><?= htmlspecialchars(fechaCortaEspanol($exhibicion['fecha'])) ?></dd></div>
                         <div><dt>Hora</dt><dd><?= htmlspecialchars(horaEn12Horas($exhibicion['horario'], false)) ?></dd></div>
-                        <div><dt>Sala</dt><dd><?= htmlspecialchars($exhibicion['nombre_sala']) ?> · <?= htmlspecialchars($exhibicion['tipo_sala'] ?? '') ?></dd></div>
+                        <div><dt>Sala</dt><dd><?= htmlspecialchars(etiquetaSala($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')) ?></dd></div>
                         <div><dt>Función</dt><dd><?= htmlspecialchars(etiquetaFuncion($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')) ?></dd></div>
                         <div><dt>Clasificación</dt><dd><?= htmlspecialchars($exhibicion['clasificacion']) ?></dd></div>
                     </dl>
@@ -362,7 +356,7 @@ $datosOrden = [
                     REGRESAR
                 </button>
                 <button type="submit" form="form-pago" class="btn-accion-continuar" id="btn-continuar-pago">
-                    CONFIRMAR Y PAGAR
+                    CONTINUAR
                 </button>
             </div>
         </div>

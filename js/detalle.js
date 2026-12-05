@@ -19,6 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const botonesFormato = document.querySelectorAll('#grupo-formato .btn-opcion');
   const botonesAudio = document.querySelectorAll('#grupo-audio .btn-opcion');
   const botonesFecha = document.querySelectorAll('#grupo-fecha .btn-fecha');
+  const grupoFecha = document.getElementById('grupo-fecha');
   const seccionHorarios = document.getElementById('horarios-disponibles');
 
   const tituloCine = document.getElementById('nombre-cine-resultado');
@@ -40,7 +41,9 @@ document.addEventListener('DOMContentLoaded', () => {
     cine: null,
     formato: null,
     audio: null,
-    fecha: null
+    // La fecha inicial la fija el servidor: la primera fecha real de la película
+    // (Dune: 17/12) para que los horarios aparezcan sin un clic extra.
+    fecha: (grupoFecha && grupoFecha.getAttribute('data-fecha-inicial')) || null
   };
 
   // Resalta bajo el nombre del cine las etiquetas que coinciden con la proyección

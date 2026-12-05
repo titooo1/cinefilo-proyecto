@@ -12,6 +12,17 @@ require_once __DIR__ . '/consultas.php';
 // Minutos que dura el bloqueo (idéntico al temporizador de la pasarela).
 const CINEFILO_BLOQUEO_MINUTOS = 7;
 
+// Segundos exactos restantes del bloqueo global; recibe la orden; retorna entero >= 0.
+function segundosRestantesOrden(array $orden): int
+{
+    $inicio = (int) ($orden['creado_en'] ?? 0);
+    if ($inicio <= 0) {
+        return CINEFILO_BLOQUEO_MINUTOS * 60;
+    }
+
+    return max(0, CINEFILO_BLOQUEO_MINUTOS * 60 - (time() - $inicio));
+}
+
 // Devuelve el token estable de bloqueo de la sesión; sin parámetros; retorna string de 32 caracteres.
 function tokenBloqueo(): string
 {

@@ -11,7 +11,7 @@ $usuarioActual = usuarioSesion();
 ?>
 <header class="barra-navegacion">
   <div class="contenedor-nav">
-    <a href="index.php" class="logo">CINE<span>FILO</span></a>
+    <a href="index.php" class="logo"><img src="assets/img/cinefiloblanco.png" alt="CINEFILO" class="logo-header-img"></a>
 
     <?php if ($mostrarIconoUsuario): ?>
     <div class="acciones-usuario">

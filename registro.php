@@ -20,9 +20,11 @@ $mostrarIconoUsuario = false;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CINEFILO - Acceso y Registro</title>
+  <link rel="icon" type="image/png" href="assets/img/cinefilologo.png?v=6">
   <!-- Hojas de estilo sincronizadas -->
   <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
   <link rel="stylesheet" href="css/formulario.css?v=<?= filemtime(__DIR__ . '/css/formulario.css') ?>">
+  <link rel="stylesheet" href="css/global.css?v=<?= filemtime(__DIR__ . '/css/global.css') ?>">
 </head>
 <body class="cuerpo-auth">
 
@@ -33,7 +35,7 @@ $mostrarIconoUsuario = false;
 
     <!-- Vista: Iniciar sesión -->
     <section id="vista-ingreso" class="vista-auth activo form-login">
-      <h1 class="titulo-club">CLUB <span>CINEFILO</span></h1>
+      <h1 class="titulo-club"><img src="assets/img/cinefiloblack.png" alt="CLUB CINEFILO" class="logo-auth"></h1>
       <p class="subtitulo-auth">Inicia sesión o crea una cuenta</p>
 
       <!-- El envío se gestiona en Frontend desde js/registro.js -->
@@ -73,6 +75,7 @@ $mostrarIconoUsuario = false;
 
     <!-- Vista: Crear cuenta -->
     <section id="vista-registro" class="vista-auth oculto form-registro">
+      <img src="assets/img/cinefiloblack.png" alt="CINEFILO" class="logo-auth">
       <h2 class="titulo-vista">Crear una cuenta</h2>
 
       <!-- El envío se gestiona en Frontend desde js/registro.js -->
@@ -99,7 +102,7 @@ $mostrarIconoUsuario = false;
 
         <div class="grupo-check">
           <input type="checkbox" id="acepta-terminos" name="acepta_terminos" required class="casilla-terminos">
-          <label for="acepta-terminos">Acepto los <span class="texto-enlace">Términos y Condiciones</span> <span class="asterisco">*</span></label>
+          <label for="acepta-terminos">Acepto los <a class="texto-enlace" href="assets/docs/terminos-condiciones.pdf" target="_blank" rel="noopener noreferrer">Términos y Condiciones</a> <span class="asterisco">*</span></label>
         </div>
 
         <button type="submit" class="boton-auth primario">Crear cuenta</button>

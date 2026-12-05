@@ -2,6 +2,10 @@
 /**
  * Pruebas de integración de CINEFILO contra la base de datos MySQL real (XAMPP).
  * No usan pasarela de pago: cubren datos, horarios, asientos, bloqueos y cupones.
+ *
+ * Escenario: base cinefilos recién importada desde cinefilos.sql.
+ * Datos: 5 películas, 5 banners, 27 salas con 132 asientos, cartelera desde 2026-12-07.
+ * Resultado: consultas, bloqueos y cupones reales sin dejar datos de prueba al final.
  */
 declare(strict_types=1);
 
@@ -36,7 +40,8 @@ final class CinefiloIntegracionTest extends TestCase
         $stmtCliente->execute();
     }
 
-    // Verifica la conexión PDO activa y la zona horaria America/Panamá; no retorna valor.
+    // Escenario: conexión PDO de la aplicación con zona horaria de Panamá.
+    // Datos: conexion() y date_default_timezone_get(). Resultado: PDO activo, @@time_zone='-05:00' y America/Panama.
     public function testConexionYZonaHoraria(): void
     {
         $pdo = conexion();
@@ -45,33 +50,49 @@ final class CinefiloIntegracionTest extends TestCase
         $this->assertSame('America/Panama', date_default_timezone_get());
     }
 
-    // Verifica que la cartelera tenga suficientes películas y que exista una en preventa; no retorna valor.
+    // Escenario: cartelera y preventa recién importadas desde el SQL.
+    // Datos: Dune: Parte Tres con estreno 2026-12-17 y banner principal de Hunger Game. Resultado: 4+ películas, Dune en preventa y 5 banners.
     public function testCarteleraYPreventa(): void
     {
         $cartelera = listarCartelera();
-        $this->assertCountGreaterThanOrEqual(3, count($cartelera));
+        $this->assertGreaterThanOrEqual(3, count($cartelera));
 
         $preventa = null;
         foreach ($cartelera as $pelicula) {
-            if ($pelicula['nombre_pelicula'] === 'Tempestad') {
+            if ($pelicula['nombre_pelicula'] === 'Dune: Parte Tres') {
                 $preventa = $pelicula;
             }
         }
         $this->assertNotNull($preventa);
         $this->assertSame('preventa', $preventa['categoria']);
+        $this->assertSame('2026-12-17', (string) obtenerPelicula((int) $preventa['id_pelicula'])['fecha_estreno']);
+
+        $banners = listarBannersCarrusel();
+        $this->assertCount(5, $banners);
+        $this->assertSame('assets/img/bannerhungergame.jpg', (string) $banners[0]['imagen']);
+
+        // La cartelera comercial arranca el 2026-12-07, tal como se cargó en el SQL.
+        $fechaMin = conexion()->query(
+            "SELECT MIN(e.fecha) FROM exhibicion e
+             INNER JOIN pelicula p ON p.id_pelicula = e.id_pelicula
+             WHERE p.categoria = 'cartelera'"
+        )->fetchColumn();
+        $this->assertSame('2026-12-07', (string) $fechaMin);
     }
 
-    // Verifica los horarios disponibles en proyección 2D y en sala IMAX; no retorna valor.
+    // Escenario: funciones del primer día de cartelera (2026-12-07).
+    // Datos: película 2 en 2D/1 y película 3 en IMAX/3. Resultado: ambas listas de horarios no están vacías.
     public function testHorariosDisponibles2DYMIAM(): void
     {
-        $horarios2D = horariosDisponibles(1, 1, date('Y-m-d'), '2D', '');
+        $horarios2D = horariosDisponibles(2, 1, '2026-12-07', '2D', '');
         $this->assertNotEmpty($horarios2D);
 
-        $horariosImax = horariosDisponibles(4, 3, date('Y-m-d', strtotime('+1 day')), 'IMAX', '');
+        $horariosImax = horariosDisponibles(3, 3, '2026-12-07', 'IMAX', '');
         $this->assertNotEmpty($horariosImax);
     }
 
-    // Verifica la cantidad de asientos de una sala y los acompañantes de la fila A; no retorna valor.
+    // Escenario: mapa completo de la sala 1.
+    // Datos: asientosDeSala(1). Resultado: 132 asientos y exactamente 2 marcados como acompañante.
     public function testAsientosDeSalaYAccompanantes(): void
     {
         $asientos = asientosDeSala(1);
@@ -84,7 +105,8 @@ final class CinefiloIntegracionTest extends TestCase
         $this->assertCount(2, $acompanantes);
     }
 
-    // Verifica el bloqueo temporal de 7 minutos, la ocupación y la liberación; no retorna valor.
+    // Escenario: bloqueo real de 7 minutos sobre un asiento libre y luego vencimiento.
+    // Datos: token de integración, exhibición 1, expira_en forzado al pasado. Resultado: ocupa, luego se libera al expirar.
     public function testBloqueoTemporalYExpiracion(): void
     {
         $_SESSION['bloqueo_token'] = 'token-prueba-integracion-123';
@@ -110,7 +132,8 @@ final class CinefiloIntegracionTest extends TestCase
         $this->assertArrayNotHasKey($codigo, asientosOcupados($idExhibicion, 'token-sesion-inactiva-456'));
     }
 
-    // Verifica el cupón activo CINE2026 y la respuesta ante un código inexistente; no retorna valor.
+    // Escenario: cupón activo CINE2026 y código inexistente.
+    // Datos: 'CINE2026' y 'NOEXISTE'. Resultado: descuento 0.65 y null respectivamente.
     public function testCuponCine2026(): void
     {
         $cupon = obtenerCupon('CINE2026');
@@ -120,7 +143,8 @@ final class CinefiloIntegracionTest extends TestCase
         $this->assertNull(obtenerCupon('NOEXISTE'));
     }
 
-    // Verifica el registro de usuario, el rechazo de duplicado, el avatar y el historial; no retorna valor.
+    // Escenario: alta de cliente, intento duplicado, cambio de avatar e historial vacío.
+    // Datos: phpunit.integracion@cinefilo.test con clave segura y avatar av3. Resultado: alta única, av3 guardado e historial [].
     public function testRegistroUsuarioYAvatar(): void
     {
         $creado = crearUsuario('Usuario Integracion', 'phpunit.integracion@cinefilo.test', 'clave-segura-123');

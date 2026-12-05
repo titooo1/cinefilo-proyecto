@@ -4,6 +4,8 @@
  *   GET  ?accion=validar-cupon&codigo=CINE2026 -> valida el cupón y recalcula
  *   POST ?accion=confirmar                     -> confirma la compra en una
  *         transacción MySQL y genera la confirmación
+ *   POST ?accion=liberar                       -> libera los asientos bloqueados
+ *         cuando el pago se rechaza o el tiempo expira
  */
 require_once __DIR__ . '/../php/sesion.php';
 require_once __DIR__ . '/../php/consultas.php';
@@ -11,6 +13,20 @@ require_once __DIR__ . '/../php/logica.php';
 require_once __DIR__ . '/../php/bloqueos.php';
 
 $accion = (string) ($_REQUEST['accion'] ?? '');
+
+// ---------------------------------------------------------------------
+// Liberación inmediata de asientos bloqueados (pago rechazado o expirado).
+// ---------------------------------------------------------------------
+if ($accion === 'liberar') {
+    $idExhibicion = (int) ($_SESSION['orden']['exhibicion_id'] ?? 0);
+    liberarOrdenEnCurso();
+
+    responderJson([
+        'ok'        => true,
+        'mensaje'   => 'Asientos liberados.',
+        'redirigir' => 'reserva.php' . ($idExhibicion > 0 ? '?exhibicion_id=' . $idExhibicion : ''),
+    ]);
+}
 
 // ---------------------------------------------------------------------
 // Validación de cupón (el descuento lo calcula el servidor).
@@ -95,6 +111,14 @@ if ($accion === 'confirmar') {
     );
     if ($errorPago !== null) {
         responderJson(['ok' => false, 'mensaje' => $errorPago], 400);
+    }
+
+    // Simulación realista de la pasarela: espera de procesamiento antes de autorizar.
+    usleep(900000);
+    $autorizacion = simularAutorizacionPago($metodo, $numeroPago);
+    if (!$autorizacion['ok']) {
+        // Sin aprobación no se liberan los asientos bloqueados: el usuario puede reintentar.
+        responderJson(['ok' => false, 'mensaje' => $autorizacion['mensaje']], 402);
     }
 
     $descuento = (float) ($orden['cupon']['descuento'] ?? 0.0);
@@ -253,6 +277,7 @@ if ($accion === 'confirmar') {
         'codigo'         => $codigoReserva,
         'pelicula'       => $orden['pelicula'],
         'poster'         => $orden['poster'],
+        'banner'         => $orden['banner'] ?? $orden['poster'],
         'categoria'      => $orden['categoria'],
         'sede'           => $orden['sucursal'],
         'clasificacion'  => $orden['clasificacion'],
@@ -261,6 +286,7 @@ if ($accion === 'confirmar') {
         'fecha_pago'     => diaAbreviatura($orden['fecha']) . ' ' . fechaSlash($orden['fecha']),
         'hora'           => horaEn12Horas($orden['horario'], false),
         'sala'           => $orden['sala'],
+        'sala_etiqueta'  => etiquetaSala($orden['formato'] ?? '2D', $orden['audio'] ?? 'SUBTITULADA'),
         'asientos'       => $asientosEtiqueta,
         'email'          => $email,
         'titular'        => $titular,

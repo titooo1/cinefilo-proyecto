@@ -2,6 +2,10 @@
 /**
  * Pruebas unitarias de la lógica pura de CINEFILO (PHPUnit 11).
  * Ejecutar: php tests\phpunit.phar tests\CinefiloUnitTest.php
+ *
+ * Escenario: funciones puras sin base de datos ni red.
+ * Datos: arreglos de cantidades/precios, tarjetas, Yappy y textos de registro.
+ * Resultado: montos, validaciones y autorizaciones deterministas.
  */
 declare(strict_types=1);
 
@@ -11,7 +15,8 @@ require_once __DIR__ . '/../php/logica.php';
 
 final class CinefiloUnitTest extends TestCase
 {
-    // Comprueba subtotal, cargo, ITBMS del 7% y total con una entrada IMAX; sin parámetros; no retorna valor.
+    // Escenario: una entrada IMAX de $10.00 con cargo de $0.40 y sin descuento.
+    // Datos: adulto=1, precios IMAX, descuento=0. Resultado: subtotal 10.40, ITBMS 0.73, total 11.13.
     public function testTotalesConItbmsDelSietePorCiento(): void
     {
         $totales = calcularTotales(
@@ -28,7 +33,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertSame(11.13, $totales['total']);
     }
 
-    // Verifica varias entradas y que el descuento se reste antes del ITBMS; sin parámetros; no retorna valor.
+    // Escenario: dos adultos y un niño con cupón de $0.65 antes del ITBMS.
+    // Datos: precios 6.50/5.25, cargo unitario 0.40. Resultado: subtotal 18.80, ITBMS 1.32, total 20.12.
     public function testTotalesConVariasEntradasYDescuento(): void
     {
         $totales = calcularTotales(
@@ -47,7 +53,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertSame(20.12, $totales['total']);
     }
 
-    // Comprueba que un descuento mayor al cobro se limita al monto cobrable; sin parámetros; no retorna valor.
+    // Escenario: descuento de $99.00 mayor que el cobro de $4.40.
+    // Datos: adulto=1 a $4.00, cargo 0.40. Resultado: descuento topado a 4.40 y total 0.00.
     public function testDescuentoNoSuperaLoCobrado(): void
     {
         $totales = calcularTotales(
@@ -63,7 +70,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertSame(0.00, $totales['total']);
     }
 
-    // Comprueba el conteo de boletos con cero entradas, negativos y varios tipos; sin parámetros; no retorna valor.
+    // Escenario: conteo y validación con ceros, negativos, tipo inexistente y mezcla válida.
+    // Datos: adulto/nino y claves como vip. Resultado: solo la mezcla válida suma 3 y se acepta.
     public function testConteoYValidacionDeBoletos(): void
     {
         $this->assertSame(0, contarBoletos([]));
@@ -77,7 +85,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertFalse(validarCantidades(['adulto' => 0]));
     }
 
-    // Valida correos correctos, incorrectos y demasiado largos; sin parámetros; no retorna valor.
+    // Escenario: correos válidos, sin arroba, sin dominio y con 95 caracteres locales.
+    // Datos: cadenas de prueba. Resultado: solo los dos correos bien formados son aceptados.
     public function testValidacionDeCorreoElectronico(): void
     {
         $this->assertTrue(esCorreoValido('cliente@cinefilo.test'));
@@ -88,7 +97,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertFalse(esCorreoValido(str_repeat('a', 95) . '@test.com'));
     }
 
-    // Valida la longitud mínima de la contraseña; sin parámetros; no retorna valor.
+    // Escenario: contraseñas de 8 caracteres, 7 caracteres y vacía.
+    // Datos: 'clave-123', '12345678', '1234567', ''. Resultado: las dos primeras son válidas.
     public function testValidacionDeContrasena(): void
     {
         $this->assertTrue(contrasenaValida('clave-123'));
@@ -97,7 +107,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertFalse(contrasenaValida(''));
     }
 
-    // Comprueba el algoritmo de Luhn con tarjetas válidas e inválidas; sin parámetros; no retorna valor.
+    // Escenario: tarjetas con dígito verificador correcto, incorrecto y con guiones.
+    // Datos: 4242..., 4111..., 4242...43, 1234...16, texto vacío. Resultado: solo las dos primeras pasan Luhn.
     public function testAlgoritmoDeLuhn(): void
     {
         $this->assertTrue(algoritmoLuhn('4242424242424242'));
@@ -109,7 +120,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertFalse(algoritmoLuhn(''));
     }
 
-    // Valida celulares Yappy de 8 dígitos que empiezan con 6; sin parámetros; no retorna valor.
+    // Escenario: celulares Yappy de 8 dígitos, longitudes erróneas y prefijo distinto de 6.
+    // Datos: 60000000, 61234567, 6000000, 600000000, 50000000, 6000-0000. Resultado: solo los dos primeros son válidos.
     public function testValidacionDeYappy(): void
     {
         $this->assertTrue(esYappyValido('60000000'));
@@ -121,7 +133,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertFalse(esYappyValido('6000-0000'));
     }
 
-    // Comprueba la validación completa de tarjeta: número, Luhn, vencimiento y CVV; sin parámetros; no retorna valor.
+    // Escenario: tarjetas aprobadas, con Luhn inválido, vencidas y con CVV corto.
+    // Datos: 4242...42 con 12/30, 4242...43, 01/20 y CVV 12. Resultado: null en la válida y mensajes exactos en el resto.
     public function testValidacionDeTarjetaCompleta(): void
     {
         $this->assertNull(validarFormaPago('tarjeta', '4242424242424242', '12/30', '123'));
@@ -133,14 +146,16 @@ final class CinefiloUnitTest extends TestCase
         $this->assertSame('Código de seguridad (CVV) inválido.', validarFormaPago('tarjeta', '4242424242424242', '12/30', '12'));
     }
 
-    // Comprueba la validación completa de Yappy; sin parámetros; no retorna valor.
+    // Escenario: celular Yappy de 8 dígitos válido y otro de 7 dígitos.
+    // Datos: 60000000 y 6000000. Resultado: null para el válido y mensaje de celular inválido para el corto.
     public function testValidacionDeYappyCompleta(): void
     {
         $this->assertNull(validarFormaPago('yappy', '60000000', '', ''));
         $this->assertSame('Número de celular inválido. Ingresa un número válido.', validarFormaPago('yappy', '6000000', '', ''));
     }
 
-    // Comprueba los mensajes del registro (nombre, correo, clave y confirmación); sin parámetros; no retorna valor.
+    // Escenario: registro correcto y registro con nombre, correo, clave y confirmación inválidos.
+    // Datos: 'Ana Pérez' válida frente a 'A', correo mal formado, 'corta' y 'distinta'. Resultado: 4 errores exactos.
     public function testValidacionDeRegistro(): void
     {
         $this->assertSame([], validarRegistro('Ana Pérez', 'ana@cinefilo.test', 'clave-123', 'clave-123'));
@@ -153,7 +168,8 @@ final class CinefiloUnitTest extends TestCase
         $this->assertContains('Las contraseñas no coinciden. Verifica ambos campos.', $errores);
     }
 
-    // Comprueba el mapa de precios a partir de una fila de exhibición; sin parámetros; no retorna valor.
+    // Escenario: fila de exhibición con precios como texto.
+    // Datos: adultos 6.50, niños 5.25, tercera edad y discapacidad 3.25. Resultado: mapa float con las cuatro tarifas.
     public function testPreciosDeExhibicion(): void
     {
         $precios = preciosDeExhibicion([
@@ -169,7 +185,17 @@ final class CinefiloUnitTest extends TestCase
         );
     }
 
-    // Comprueba el formato del código de reserva y los puntos por método; sin parámetros; no retorna valor.
+    // Escenario: etiquetas de sala/función con proyección IMAX y audio subtitulado.
+    // Datos: ('IMAX','SUBTITULADA') y ('3D','DOBLADA'). Resultado: 'Sala IMAX · Subtitulada' y '3D · Doblada'.
+    public function testEtiquetasDeSalaYFuncion(): void
+    {
+        $this->assertSame('IMAX', etiquetaFormato('IMAX'));
+        $this->assertSame('Sala IMAX · Subtitulada', etiquetaSala('IMAX', 'SUBTITULADA'));
+        $this->assertSame('3D · Doblada', etiquetaFuncion('3D', 'DOBLADA'));
+    }
+
+    // Escenario: código de reserva para 2026 y puntos por tarjeta/Yappy.
+    // Datos: fecha 2026-11-27, 1 y 3 boletos. Resultado: formato CF-2026-XXXX y 15/20 puntos por boleto.
     public function testCodigoReservaYPuntos(): void
     {
         $codigo = generarCodigoReserva(new DateTimeImmutable('2026-11-27'));
@@ -178,5 +204,29 @@ final class CinefiloUnitTest extends TestCase
         $this->assertSame(15, puntosGanados(1, 'tarjeta'));
         $this->assertSame(20, puntosGanados(1, 'yappy'));
         $this->assertSame(45, puntosGanados(3, 'tarjeta'));
+    }
+
+    // Escenario: tarjetas de prueba que el banco simulado rechaza.
+    // Datos: 4000000000000002 (fondos) y 4000000000009995 (rechazo). Resultado: ok=false con mensajes exactos.
+    public function testAutorizacionTarjetaFondosInsuficientesYRechazo(): void
+    {
+        $this->assertSame(['ok' => false, 'mensaje' => 'Fondos insuficientes. Intenta con otra tarjeta.'], simularAutorizacionPago('tarjeta', '4000000000000002'));
+        $this->assertSame(['ok' => false, 'mensaje' => 'Pago rechazado por el banco emisor. Usa otra tarjeta o método.'], simularAutorizacionPago('tarjeta', '4000000000009995'));
+    }
+
+    // Escenario: tarjeta aprobada y Yappy confirmado.
+    // Datos: 4242424242424242 y 61234567. Resultado: ok=true con 'Pago aprobado.' y 'Pago confirmado en Yappy.'.
+    public function testAutorizacionTarjetaYappyAprobados(): void
+    {
+        $this->assertSame(['ok' => true, 'mensaje' => 'Pago aprobado.'], simularAutorizacionPago('tarjeta', '4242424242424242'));
+        $this->assertSame(['ok' => true, 'mensaje' => 'Pago confirmado en Yappy.'], simularAutorizacionPago('yappy', '61234567'));
+    }
+
+    // Escenario: Yappy sin saldo y Yappy que no confirma a tiempo.
+    // Datos: 60000002 y 60000000. Resultado: ok=false con mensajes de saldo insuficiente y tiempo agotado.
+    public function testAutorizacionYappySaldoInsuficienteYTiempoAgotado(): void
+    {
+        $this->assertSame(['ok' => false, 'mensaje' => 'Saldo insuficiente en tu cuenta Yappy.'], simularAutorizacionPago('yappy', '60000002'));
+        $this->assertSame(['ok' => false, 'mensaje' => 'No se confirmó el pago en Yappy a tiempo. Inténtalo de nuevo.'], simularAutorizacionPago('yappy', '60000000'));
     }
 }

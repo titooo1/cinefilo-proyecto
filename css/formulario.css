@@ -47,6 +47,16 @@
   color: #0f172a;
 }
 
+/* Logo oficial sobre la tarjeta blanca de acceso y registro. */
+.logo-auth {
+  display: block;
+  height: 58px;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+  margin: 0 auto 0.75rem auto;
+}
+
 .subtitulo-auth {
   font-size: 0.95rem;
   color: #64748b;
@@ -212,13 +222,14 @@
   margin-top: 1.2rem;
   background: none;
   border: none;
-  color: var(--acento);
+  color: #0B0D12;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .enlace-auth:hover {
+  color: #1D4ED8;
   text-decoration: underline;
 }
 

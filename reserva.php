@@ -64,8 +64,10 @@ $moneda = function ($valor) {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CINEFILO - Seleccionar Entradas</title>
+  <link rel="icon" type="image/png" href="assets/img/cinefilologo.png?v=6">
   <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
   <link rel="stylesheet" href="css/reserva.css?v=<?= filemtime(__DIR__ . '/css/reserva.css') ?>">
+  <link rel="stylesheet" href="css/global.css?v=<?= filemtime(__DIR__ . '/css/global.css') ?>">
 </head>
 <body class="body-reserva">
 
@@ -75,7 +77,7 @@ $moneda = function ($valor) {
     <div class="tarjeta-modal-login">
       <h2>¿Ya eres parte de los Cinefilitos?</h2>
       <div class="grupo-botones-modal">
-        <a href="registro.php?mode=login&redirigir=<?= urlencode($redirigirLogin) ?>" class="btn-modal-naranja">INICIAR SESIÓN</a>
+        <a href="registro.php?mode=login&redirigir=<?= urlencode($redirigirLogin) ?>" class="btn-modal-naranja btn-modal-azul">INICIAR SESIÓN</a>
         <a href="registro.php?mode=registro&redirigir=<?= urlencode($redirigirLogin) ?>" class="btn-modal-naranja">REGISTRARTE</a>
       </div>
       <button type="button" class="btn-invitado-link" onclick="cerrarModalInvitado()">COMPRA COMO INVITADO</button>
@@ -83,37 +85,21 @@ $moneda = function ($valor) {
   </div>
   <?php endif; ?>
 
-  <!-- Header Superior Estático -->
-  <header class="header-reserva">
-    <div class="contenedor-nav-reserva">
-      <a href="index.php" class="logo">CINE<span>FILO</span></a>
-
-      <nav class="pasos-compra-header">
-        <span class="paso-item activo" id="paso-hdr-1">ENTRADAS</span>
-        <span class="flecha">&gt;</span>
-        <span class="paso-item" id="paso-hdr-2">ASIENTOS</span>
-        <span class="flecha">&gt;</span>
-        <span class="paso-item" id="paso-hdr-3">PAGO</span>
-        <span class="flecha">&gt;</span>
-        <span class="paso-item" id="paso-hdr-4">CONFIRMACIÓN</span>
-      </nav>
-    </div>
-  </header>
-
-  <!-- Banner de Película -->
-  <section class="banner-reserva-pelicula">
-    <div class="contenedor-reserva-info">
-      <div class="mini-poster-cuadrado">
-        <img src="<?= htmlspecialchars($exhibicion['poster']) ?>" alt="Poster <?= htmlspecialchars($exhibicion['nombre_pelicula']) ?>" onerror="this.src='assets/img/avengerendgame.jpg'">
-      </div>
-      <div class="detalles-reserva-pelicula">
-        <h1 id="reserva-titulo-pelicula"><?= htmlspecialchars($exhibicion['nombre_pelicula']) ?></h1>
-        <p class="cine-sala" id="reserva-cine-sala"><?= htmlspecialchars(strtoupper($exhibicion['nombre_sucursal'] . ', ' . $exhibicion['nombre_sala'])) ?></p>
-        <p class="fecha-hora" id="reserva-fecha-hora"><?= htmlspecialchars(fechaEtiquetaBanner($exhibicion['fecha'], $exhibicion['horario'])) ?> · <?= htmlspecialchars(etiquetaFuncion($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')) ?></p>
-        <p class="clasificacion" id="reserva-clasificacion">Clasificación: <?= htmlspecialchars($exhibicion['clasificacion']) ?></p>
-      </div>
-    </div>
-  </section>
+  <?php
+  // Header de pasos con la franja panorámica de la película seleccionada.
+  $pasoActual = 1;
+  $pelicula = [
+      'poster' => $exhibicion['poster'] ?? 'assets/img/bannerdoomsday.jpg',
+      'banner' => $exhibicion['banner'] ?? $exhibicion['poster'] ?? 'assets/img/bannerdoomsday.jpg',
+      'titulo' => $exhibicion['nombre_pelicula'],
+      'meta'   => strtoupper($exhibicion['nombre_sucursal']) . ', '
+                  . etiquetaSala($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')
+                  . ' · ' . fechaEtiquetaBanner($exhibicion['fecha'], $exhibicion['horario'])
+                  . ' · ' . etiquetaFuncion($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA')
+                  . ' · Clasificación: ' . $exhibicion['clasificacion'],
+  ];
+  require __DIR__ . '/php/header-pasos.php';
+  ?>
 
   <!-- Área Principal de Pasos de Reserva (SPA) -->
   <main class="contenedor-pasos-reserva">
@@ -184,7 +170,7 @@ $moneda = function ($valor) {
     <!-- PASO 2: SELECCIÓN DE ASIENTOS DE CINE -->
     <section id="paso-2" class="seccion-paso-reserva oculto">
       <div class="cabecera-sala">
-        <h2 class="titulo-sala"><?= htmlspecialchars(strtoupper($exhibicion['nombre_sala'])) ?></h2>
+        <h2 class="titulo-sala"><?= htmlspecialchars(mb_strtoupper(etiquetaSala($exhibicion['formato'] ?? '2D', $exhibicion['audio'] ?? 'SUBTITULADA'))) ?></h2>
         <div class="pantalla-cine">pantalla</div>
       </div>
 

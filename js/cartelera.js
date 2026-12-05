@@ -5,103 +5,81 @@ document.addEventListener('DOMContentLoaded', () => {
   // ==========================================
   const contenedor = document.getElementById('contenedor-carrusel');
   const pista = document.getElementById('pista-carrusel');
-  const diapositivas = Array.from(document.querySelectorAll('.diapositiva'));
-  const totalDiapositivas = diapositivas.length;
+  const slides = pista ? Array.from(pista.querySelectorAll('.carrusel-slide')) : [];
+  const total = slides.length;
 
-  if (contenedor && pista && totalDiapositivas > 0) {
-    let indiceActual = 1; // La pista incluye un clon al inicio: la primera diapositiva real ocupa la posición 1
+  if (contenedor && pista && total > 0) {
+    let indice = 0;              // Índice real de la diapositiva visible (sin clones)
     let isDragging = false;
     let startPos = 0;
-    let currentTranslate = 0;
-    let prevTranslate = 0;
+    let arrastrePx = 0;          // Desplazamiento en píxeles durante el arrastre
     let animationID;
-    let autoPlayTimer;
+    let autoPlayTimer = null;
 
     // Configuración
-    const threshold = 100; // Píxeles necesarios para cambiar de diapositiva
-    const slideInterval = 4000; // 4 segundos
-    const duracionTransicion = 'transform 0.5s ease-in-out';
+    const threshold = 100;       // Píxeles necesarios para cambiar de diapositiva
+    const slideInterval = 5000;  // 5 segundos entre avances
 
-    // Clones de la última diapositiva (al inicio) y de la primera (al final)
-    // permiten un bucle infinito sin efecto de rebase ni rebote.
-    const clonInicio = diapositivas[totalDiapositivas - 1].cloneNode(true);
-    const clonFinal = diapositivas[0].cloneNode(true);
-    clonInicio.setAttribute('aria-hidden', 'true');
-    clonFinal.setAttribute('aria-hidden', 'true');
-    pista.insertBefore(clonInicio, pista.firstElementChild);
-    pista.appendChild(clonFinal);
-
-    // Mide el ancho visible del carrusel; sin parámetros; retorna píxeles.
-    function obtenerAnchoContenedor() {
-      return contenedor.getBoundingClientRect().width;
+    // Envuelve cualquier índice al rango válido [0, total); recibe el índice
+    // solicitado y retorna el índice normalizado (funciona con negativos).
+    function normalizarIndice(nuevo) {
+      return ((nuevo % total) + total) % total;
     }
 
-    // Funciones de Posicionamiento
-    // Aplica la traslación actual a la pista; sin parámetros; no retorna valor.
-    function setSliderPosition() {
-      pista.style.transform = `translateX(${currentTranslate}px)`;
+    // Coloca la pista en el porcentaje exacto del índice actual; sin parámetros.
+    function aplicarPorcentaje() {
+      pista.style.transition = 'transform 0.5s ease-in-out';
+      pista.style.transform = 'translateX(-' + (indice * 100) + '%)';
     }
 
-    // Posiciona la pista según el índice actual; sin parámetros; no retorna valor.
-    function setPositionByIndex() {
-      const ancho = obtenerAnchoContenedor();
-      currentTranslate = indiceActual * -ancho;
-      prevTranslate = currentTranslate;
-      setSliderPosition();
+    // Arrastra la pista sumando píxeles al porcentaje base; recibe los píxeles.
+    function aplicarArrastre(extraPx) {
+      pista.style.transition = 'none';
+      pista.style.transform = 'translateX(calc(-' + (indice * 100) + '% + ' + extraPx + 'px))';
     }
 
-    // Al terminar la transición hacia un clon, se salta a la diapositiva
-    // real equivalente sin animación, cerrando el ciclo de forma continua.
-    // Salta de un clon a la diapositiva real equivalente; sin parámetros; no retorna valor.
-    function normalizarPosicion() {
-      let indiceReal = indiceActual;
-
-      if (indiceActual === 0) {
-        indiceReal = totalDiapositivas;
-      } else if (indiceActual === totalDiapositivas + 1) {
-        indiceReal = 1;
-      }
-
-      if (indiceReal !== indiceActual) {
-        indiceActual = indiceReal;
-        pista.style.transition = 'none';
-        setPositionByIndex();
-      }
-    }
-
-    pista.addEventListener('transitionend', normalizarPosicion);
-
-    // Navegación
-    // Navega a una diapositiva; recibe el índice; no retorna valor.
-    function irA(indice) {
-      indiceActual = indice;
-      pista.style.transition = duracionTransicion;
-      setPositionByIndex();
+    // Navega a un índice normalizado; recibe el índice destino y no retorna valor.
+    function moverA(nuevo) {
+      indice = normalizarIndice(nuevo);
+      aplicarPorcentaje();
       reiniciarAutoPlay();
     }
 
-    // Avanza una diapositiva; sin parámetros; no retorna valor.
-    function avanzar() {
-      irA(indiceActual + 1);
+    // Detiene el avance automático; sin parámetros; no retorna valor.
+    function detenerAutoPlay() {
+      if (autoPlayTimer !== null) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+      }
     }
 
-    // AutoPlay
-    // Inicia el avance automático; sin parámetros; no retorna valor.
+    // Inicia el avance automático solo si la pestaña está visible; sin parámetros.
     function iniciarAutoPlay() {
-      autoPlayTimer = setInterval(avanzar, slideInterval);
+      detenerAutoPlay();
+      if (document.hidden) return;
+      autoPlayTimer = setInterval(() => moverA(indice + 1), slideInterval);
     }
 
-    // Reinicia el temporizador de autoPlay; sin parámetros; no retorna valor.
+    // Reinicia el temporizador de autoPlay limpiamente; sin parámetros; no retorna valor.
     function reiniciarAutoPlay() {
-      clearInterval(autoPlayTimer);
+      detenerAutoPlay();
       iniciarAutoPlay();
     }
+
+    // Pausa el carrusel con la pestaña oculta y lo relanza al volver a estar visible.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        detenerAutoPlay();
+      } else {
+        iniciarAutoPlay();
+      }
+    });
 
     // Animación fluida durante el arrastre
     // Anima el arrastre mientras se mantiene presionado; sin parámetros; no retorna valor.
     function animation() {
       if (isDragging) {
-        setSliderPosition();
+        aplicarArrastre(arrastrePx);
         requestAnimationFrame(animation);
       }
     }
@@ -111,21 +89,19 @@ document.addEventListener('DOMContentLoaded', () => {
     function touchStart(e) {
       isDragging = true;
       startPos = e.clientX;
-      pista.style.transition = 'none';
-      clearInterval(autoPlayTimer);
+      arrastrePx = 0;
+      aplicarArrastre(0);
+      detenerAutoPlay();
       animationID = requestAnimationFrame(animation);
-      
+
       // Evita selección de texto o comportamientos extraños
       contenedor.setPointerCapture(e.pointerId);
     }
 
     // Actualiza la traslación durante el arrastre; recibe el evento pointer; no retorna valor.
     function touchMove(e) {
-      if (isDragging) {
-        const currentPosition = e.clientX;
-        const movido = currentPosition - startPos;
-        currentTranslate = prevTranslate + movido;
-      }
+      if (!isDragging) return;
+      arrastrePx = e.clientX - startPos;
     }
 
     // Decide la diapositiva destino al soltar; sin parámetros; no retorna valor.
@@ -133,16 +109,15 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isDragging) return;
       isDragging = false;
       cancelAnimationFrame(animationID);
-      
-      const movedBy = currentTranslate - prevTranslate;
 
-      if (movedBy < -threshold) {
-        irA(indiceActual + 1); // Deslizó hacia la izquierda (siguiente)
-      } else if (movedBy > threshold) {
-        irA(indiceActual - 1); // Deslizó hacia la derecha (anterior)
+      if (arrastrePx < -threshold) {
+        moverA(indice + 1); // Deslizó hacia la izquierda (siguiente)
+      } else if (arrastrePx > threshold) {
+        moverA(indice - 1); // Deslizó hacia la derecha (anterior)
       } else {
-        irA(indiceActual);     // No superó el umbral, regresa a la actual
+        moverA(indice);     // No superó el umbral, regresa a la actual
       }
+      arrastrePx = 0;
     }
 
     // Asignar listeners (pointer-events soportan touch y mouse nativamente)
@@ -150,21 +125,16 @@ document.addEventListener('DOMContentLoaded', () => {
     contenedor.addEventListener('pointermove', touchMove);
     contenedor.addEventListener('pointerup', touchEnd);
     contenedor.addEventListener('pointercancel', touchEnd);
-    
+
     // Evitar menú contextual o arrastre por defecto de imágenes
     contenedor.addEventListener('contextmenu', e => e.preventDefault());
     contenedor.addEventListener('dragstart', e => e.preventDefault());
 
-    // Reajustar en resize (normalizando si quedó sobre un clon)
-    window.addEventListener('resize', () => {
-      normalizarPosicion();
-      pista.style.transition = 'none';
-      setPositionByIndex();
-    });
+    // Reajustar en resize: el porcentaje se recalcula solo, no hay píxeles fijos.
+    window.addEventListener('resize', () => aplicarPorcentaje());
 
-    // Inicializar (posición 1: primera diapositiva real, después del clon inicial)
-    pista.style.transition = 'none';
-    setPositionByIndex();
+    // Inicializar en la primera diapositiva y arrancar el autoplay
+    aplicarPorcentaje();
     iniciarAutoPlay();
   }
 
@@ -174,21 +144,54 @@ document.addEventListener('DOMContentLoaded', () => {
   const botonesPestana = document.querySelectorAll('.boton-pestana');
   const tarjetasPelicula = document.querySelectorAll('.tarjeta-pelicula');
 
+  // Activa una pestaña y muestra solo sus tarjetas; recibe 'cartelera' o 'preventa'; no retorna valor.
+  function activarPestana(categoria) {
+    if (categoria !== 'cartelera' && categoria !== 'preventa') return;
+
+    botonesPestana.forEach(boton => {
+      boton.classList.toggle('activo', boton.getAttribute('data-pestana') === categoria);
+    });
+
+    tarjetasPelicula.forEach(tarjeta => {
+      tarjeta.classList.toggle('oculto', tarjeta.getAttribute('data-categoria') !== categoria);
+    });
+  }
+
   botonesPestana.forEach(boton => {
     boton.addEventListener('click', () => {
-      botonesPestana.forEach(b => b.classList.remove('activo'));
-      boton.classList.add('activo');
+      activarPestana(boton.getAttribute('data-pestana'));
+    });
+  });
 
-      const categoriaSeleccionada = boton.getAttribute('data-pestana');
+  // ==========================================
+  // 3. PESTAÑA INICIAL (?tab=) Y ENLACES DEL PIE
+  // ==========================================
+  // Lee la pestaña solicitada en la URL; sin parámetros; retorna 'cartelera', 'preventa' o null.
+  function pestanaDesdeUrl() {
+    const valor = new URLSearchParams(window.location.search).get('tab');
+    return valor === 'preventa' ? 'preventa' : (valor === 'cartelera' ? 'cartelera' : null);
+  }
 
-      tarjetasPelicula.forEach(tarjeta => {
-        const categoriaPelicula = tarjeta.getAttribute('data-categoria');
-        if (categoriaSeleccionada === categoriaPelicula) {
-          tarjeta.classList.remove('oculto');
-        } else {
-          tarjeta.classList.add('oculto');
-        }
-      });
+  const pestanaUrl = pestanaDesdeUrl();
+  if (pestanaUrl) {
+    activarPestana(pestanaUrl);
+  }
+
+  // Los enlaces Estrenos/Preventas del pie cambian de pestaña en la misma página;
+  // desde otras vistas navegan normalmente a index.php?tab=...#catalogo.
+  document.querySelectorAll('[data-pestana-enlace]').forEach(enlace => {
+    enlace.addEventListener('click', (evento) => {
+      if (!document.getElementById('cuadricula-peliculas')) return;
+
+      evento.preventDefault();
+      activarPestana(enlace.getAttribute('data-pestana-enlace'));
+
+      const catalogo = document.getElementById('catalogo');
+      if (catalogo) {
+        catalogo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     });
   });
 

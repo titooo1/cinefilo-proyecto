@@ -103,11 +103,17 @@ function puntosGanados(int $boletos, string $metodo): int
     return max(0, $boletos) * $porBoleto;
 }
 
-// Normaliza la proyección a 2D/3D; recibe formato; retorna '2D' o '3D'.
+// Normaliza la proyección a 2D/3D/IMAX; recibe formato; retorna la etiqueta válida.
 function etiquetaFormato(string $formato): string
 {
     $formato = strtoupper(trim($formato));
-    return in_array($formato, ['2D', '3D'], true) ? $formato : '2D';
+    return in_array($formato, ['2D', '3D', 'IMAX'], true) ? $formato : '2D';
+}
+
+// Compone la sala con su formato y audio reales; recibe ambos valores; retorna "Sala IMAX · Subtitulada".
+function etiquetaSala(string $formato, string $audio): string
+{
+    return 'Sala ' . etiquetaFormato($formato) . ' · ' . etiquetaAudio($audio);
 }
 
 // Traduce la pista de audio a texto legible; recibe audio; retorna etiqueta.
@@ -297,6 +303,29 @@ function validarFormaPago(string $metodo, string $numero, string $vencimiento, s
     }
 
     return null;
+}
+
+// Simula la autorización de pago (Spreedly Sandbox para tarjetas / simulador local para Yappy); recibe método y número; retorna array ok/mensaje.
+function simularAutorizacionPago(string $metodo, string $numero): array
+{
+    if ($metodo === 'tarjeta') {
+        if ($numero === '4000000000000002') {
+            return ['ok' => false, 'mensaje' => 'Fondos insuficientes. Intenta con otra tarjeta.'];
+        }
+        if ($numero === '4000000000009995') {
+            return ['ok' => false, 'mensaje' => 'Pago rechazado por el banco emisor. Usa otra tarjeta o método.'];
+        }
+        return ['ok' => true, 'mensaje' => 'Pago aprobado.'];
+    }
+
+    if ($numero === '60000002') {
+        return ['ok' => false, 'mensaje' => 'Saldo insuficiente en tu cuenta Yappy.'];
+    }
+    if ($numero === '60000000') {
+        return ['ok' => false, 'mensaje' => 'No se confirmó el pago en Yappy a tiempo. Inténtalo de nuevo.'];
+    }
+
+    return ['ok' => true, 'mensaje' => 'Pago confirmado en Yappy.'];
 }
 
 // Destino de redirección seguro; recibe destino y valor por defecto; retorna una ruta local permitida.

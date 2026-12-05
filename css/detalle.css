@@ -11,7 +11,8 @@
 }
 
 .seccion-detalle {
-  padding-top: 2rem;
+  /* Header fijo de 64px + 22px de respiro: el contenido arranca en 86px. */
+  padding-top: 86px;
   padding-bottom: 4rem;
 }
 
@@ -137,14 +138,16 @@
   transform: scale(0.98);
 }
 
-/* Imagen Cuadrada de la Película justo debajo del botón */
+/* Póster vertical de la película justo debajo del botón. */
 .contenedor-poster-cuadrado {
   width: 100%;
-  aspect-ratio: 300 / 420;
+  max-width: 280px;
+  margin: 0 auto;
+  aspect-ratio: 2 / 3;
   overflow: hidden;
-  border-radius: 0 !important; /* Bordes cuadrados */
+  border-radius: 0 !important;
   background-color: var(--bg-tarjeta);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: none !important;
 }
 
 .contenedor-poster-cuadrado img {
@@ -153,6 +156,7 @@
   object-fit: cover;
   display: block;
   border-radius: 0 !important;
+  box-shadow: none !important;
 }
 
 /* --- FILTROS INFERIORES (COMPACTOS SIN ESPACIO GIGANTE) --- */
@@ -227,7 +231,7 @@
 .btn-icono-calendario {
   background-color: var(--bg-campo);
   border: 1px solid var(--color-borde);
-  color: var(--color-acento);
+  color: #FFFFFF;
   padding: 0.65rem 0.8rem;
   border-radius: 4px;
   cursor: pointer;

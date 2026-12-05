@@ -7,7 +7,11 @@ require_once __DIR__ . '/php/sesion.php';
 require_once __DIR__ . '/php/consultas.php';
 
 $peliculas = listarCartelera();
+$banners = listarBannersCarrusel();
 $mostrarIconoUsuario = true;
+
+// Pestaña inicial: permite enlaces directos desde el pie (index.php?tab=preventa#catalogo).
+$tabInicial = ($_GET['tab'] ?? 'cartelera') === 'preventa' ? 'preventa' : 'cartelera';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -15,8 +19,10 @@ $mostrarIconoUsuario = true;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CINEFILO - Cartelera</title>
+  <link rel="icon" type="image/png" href="assets/img/cinefilologo.png?v=6">
   <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
   <link rel="stylesheet" href="css/cartelera.css?v=<?= filemtime(__DIR__ . '/css/cartelera.css') ?>">
+  <link rel="stylesheet" href="css/global.css?v=<?= filemtime(__DIR__ . '/css/global.css') ?>">
 </head>
 <body>
 
@@ -24,23 +30,13 @@ $mostrarIconoUsuario = true;
 
   <main>
     <!-- Carrusel de Banners Automáticos y Deslizables (Sin flechas) -->
-    <section class="contenedor-carrusel" id="contenedor-carrusel">
-      <div class="diapositivas-carrusel" id="pista-carrusel">
-        <div class="diapositiva">
-          <img src="assets/img/bannerRE_peli.jpg" alt="BANNER PROMOCIONAL RESIDENT EVIL" onerror="this.style.display='none'">
+    <section class="contenedor-carrusel carrusel" id="contenedor-carrusel">
+      <div class="diapositivas-carrusel carrusel-pista" id="pista-carrusel">
+        <?php foreach ($banners as $banner): ?>
+        <div class="diapositiva carrusel-slide">
+          <img src="<?= htmlspecialchars($banner['imagen']) ?>" alt="<?= htmlspecialchars($banner['titulo']) ?>">
         </div>
-        <div class="diapositiva">
-          <img src="assets/img/cocardoelregreso.jpg" alt="COCARDO EL REGRESO" onerror="this.style.display='none'">
-        </div>
-        <div class="diapositiva">
-          <img src="assets/img/avengerendgame.jpg" alt="AVENGERS ENDGAME" onerror="this.style.display='none'">
-        </div>
-        <div class="diapositiva">
-          <img src="assets/img/avengerendgame_cartelera.png" alt="BANNER PROMOCIONAL AVENGERS: DOOMSDAY" onerror="this.style.display='none'">
-        </div>
-        <div class="diapositiva">
-          <img src="assets/img/donchepoelregreso.jpg" alt="DON CHEPO EL REGRESO" onerror="this.style.display='none'">
-        </div>
+        <?php endforeach; ?>
       </div>
     </section>
 
@@ -51,18 +47,18 @@ $mostrarIconoUsuario = true;
         <!-- Pestañas Centradas -->
         <section class="seccion-filtros">
           <div class="contenedor-pestanas">
-            <button class="boton-pestana activo" data-pestana="cartelera">Elegir película</button>
-            <button class="boton-pestana" data-pestana="preventa">Preventa</button>
+            <button class="boton-pestana<?= $tabInicial === 'cartelera' ? ' activo' : '' ?>" data-pestana="cartelera">Elegir película</button>
+            <button class="boton-pestana<?= $tabInicial === 'preventa' ? ' activo' : '' ?>" data-pestana="preventa">Preventa</button>
           </div>
         </section>
 
         <!-- Cuadrícula de Películas (datos desde la base de datos) -->
-        <section class="seccion-peliculas">
+        <section class="seccion-peliculas" id="catalogo">
           <div id="cuadricula-peliculas" class="cuadricula-peliculas">
 
             <?php foreach ($peliculas as $pelicula): ?>
               <?php $esPreventa = $pelicula['categoria'] === 'preventa'; ?>
-              <article class="tarjeta-pelicula<?= $esPreventa ? ' oculto' : '' ?>" data-categoria="<?= htmlspecialchars($pelicula['categoria']) ?>">
+              <article class="tarjeta-pelicula<?= $pelicula['categoria'] === $tabInicial ? '' : ' oculto' ?>" data-categoria="<?= htmlspecialchars($pelicula['categoria']) ?>">
                 <a href="detalle.php?pelicula_id=<?= (int) $pelicula['id_pelicula'] ?>" class="enlace-pelicula">
                   <div class="contenedor-poster">
                     <img src="<?= htmlspecialchars($pelicula['poster']) ?>" alt="<?= htmlspecialchars($pelicula['nombre_pelicula']) ?>" onerror="this.src='<?= htmlspecialchars($pelicula['poster_respaldo']) ?>'">
@@ -86,5 +82,6 @@ $mostrarIconoUsuario = true;
   </main>
 
   <script src="js/cartelera.js?v=<?= filemtime(__DIR__ . '/js/cartelera.js') ?>"></script>
+<?php require __DIR__ . '/php/footer.php'; ?>
 </body>
 </html>

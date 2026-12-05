@@ -36,10 +36,12 @@
   }
 
   // Convierte un <a> interno en un enlace sin href visible: recibe el elemento
-  // y no devuelve valor.
+  // y no devuelve valor. Los enlaces con target (PDFs legales) conservan su
+  // href real para que abran correctamente en una pestaña nueva.
   function prepararEnlace(enlace) {
     var destino = enlace.getAttribute('href');
     if (destino === null || EXTERNO.test(destino)) return;
+    if (enlace.hasAttribute('target')) return;
 
     enlace.setAttribute('data-href', destino);
     enlace.removeAttribute('href');

@@ -52,34 +52,68 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =====================================================
-       1. TEMPORIZADOR (07:00 / 420 seg)
+       1. TEMPORIZADOR GLOBAL (7 min heredados del servidor)
        ===================================================== */
-    let tiempoRestante = 420;
+    let tiempoRestante = Number(ORDEN.segundos_restantes);
+    if (!Number.isFinite(tiempoRestante) || tiempoRestante < 0) tiempoRestante = 420;
+
     const displayTimer = document.getElementById("timer");
     const bannerTimer = document.getElementById("banner-timer");
     const mensajeTimer = document.getElementById("timer-mensaje");
     const btnPagar = document.getElementById("btn-continuar-pago");
+    let intervaloPago = null;
 
-    if (displayTimer) {
-        const intervalo = setInterval(() => {
+    // Pinta el cronómetro en formato MM:SS; sin parámetros; no retorna valor.
+    function pintarTiempoPago() {
+        if (!displayTimer) return;
+        const minutos = Math.floor(tiempoRestante / 60);
+        const segundos = tiempoRestante % 60;
+        displayTimer.textContent = `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
+    }
+
+    // Libera de inmediato los asientos bloqueados en MySQL; sin parámetros; no retorna valor (async).
+    async function liberarAsientosPago() {
+        try {
+            await fetch("api/compra.php?accion=liberar", { method: "POST", keepalive: true });
+        } catch (error) {
+            /* Si falla la red, el bloqueo vence solo a los 7 minutos. */
+        }
+    }
+
+    // Detiene el cronómetro, libera asientos y vuelve a la selección; sin parámetros; no retorna valor.
+    function expirarPago() {
+        if (intervaloPago) {
+            clearInterval(intervaloPago);
+            intervaloPago = null;
+        }
+        if (bannerTimer) bannerTimer.classList.add("expirado");
+        if (mensajeTimer) mensajeTimer.innerHTML = "Tu tiempo de reserva ha expirado. <strong>Redirigiendo a asientos...</strong>";
+        if (btnPagar) btnPagar.disabled = true;
+
+        liberarAsientosPago();
+
+        setTimeout(() => {
+            window.location.href = "reserva.php?exhibicion_id=" + (ORDEN.exhibicion_id || "");
+        }, 2500);
+    }
+
+    // Arranca el cronómetro desde los segundos exactos heredados; sin parámetros; no retorna valor.
+    function iniciarTemporizadorPago() {
+        pintarTiempoPago();
+        if (!displayTimer) return;
+        if (tiempoRestante <= 0) {
+            expirarPago();
+            return;
+        }
+
+        intervaloPago = setInterval(() => {
             if (tiempoRestante > 0) tiempoRestante--;
-
-            const minutos = Math.floor(tiempoRestante / 60);
-            const segundos = tiempoRestante % 60;
-            displayTimer.textContent = `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
-
-            if (tiempoRestante === 0) {
-                clearInterval(intervalo);
-                if (bannerTimer) bannerTimer.classList.add("expirado");
-                if (mensajeTimer) mensajeTimer.innerHTML = "Tu tiempo de reserva ha expirado. <strong>Redirigiendo a asientos...</strong>";
-                if (btnPagar) btnPagar.disabled = true;
-
-                setTimeout(() => {
-                    window.location.href = "reserva.php?exhibicion_id=" + (ORDEN.exhibicion_id || "");
-                }, 2500);
-            }
+            pintarTiempoPago();
+            if (tiempoRestante === 0) expirarPago();
         }, 1000);
     }
+
+    iniciarTemporizadorPago();
 
     /* =====================================================
        2. CONMUTADOR TARJETA / YAPPY
@@ -354,60 +388,55 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =====================================================
-       6. ENVÍO DEL FORMULARIO (confirmación real)
+       6. VALIDACIÓN Y ENVÍO (CONTINUAR -> confirmar.php)
        ===================================================== */
+    // Valida datos personales, forma de pago y términos; retorna el error o null.
+    function validarFormularioPago(esYappy) {
+        const nombre = (document.getElementById("nombre")?.value || "").trim();
+        if (nombre === "") return "Ingresa tu nombre.";
+
+        const apellido = (document.getElementById("apellido")?.value || "").trim();
+        if (apellido === "") return "Ingresa tu apellido.";
+
+        const email = (document.getElementById("email")?.value || "").trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return "Ingresa un correo electrónico válido.";
+        }
+
+        const errorPago = errorFormaPago(esYappy);
+        if (errorPago) return errorPago;
+
+        const terminos = document.getElementById("acepta-terminos-pago");
+        if (terminos && !terminos.checked) {
+            return "Debes aceptar los Términos y Condiciones y el Aviso de Privacidad.";
+        }
+
+        return null;
+    }
+
     const formPago = document.getElementById("form-pago");
     if (formPago) {
-        formPago.addEventListener("submit", async (e) => {
-            e.preventDefault();
+        let enviando = false;
+
+        formPago.addEventListener("submit", (e) => {
+            if (enviando) {
+                e.preventDefault();
+                return;
+            }
 
             const esYappy = document.getElementById("radio-yappy")?.checked;
-
-            // Reglas estrictas antes de tocar el botón: si algo falla, el usuario
-            // corrige en el mismo formulario y el botón sigue habilitado.
-            const errorValidacion = errorFormaPago(esYappy);
+            const errorValidacion = validarFormularioPago(esYappy);
             if (errorValidacion) {
+                e.preventDefault();
                 mostrarErrorPago(errorValidacion);
                 return;
             }
+
             limpiarErrorPago();
+            enviando = true;
 
-            if (btnPagar) { btnPagar.textContent = "PROCESANDO..."; btnPagar.disabled = true; }
-
-            // El número completo viaja solo para validarlo en el servidor; la
-            // confirmación conserva únicamente los últimos 4 dígitos.
-            const numero = esYappy
-                ? soloDigitos(document.getElementById("numero-yappy")?.value || "")
-                : soloDigitos(document.getElementById("numero-tarjeta")?.value || "");
-
-            try {
-                const respuesta = await fetch("api/compra.php?accion=confirmar", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        metodo: esYappy ? "yappy" : "tarjeta",
-                        numero,
-                        vencimiento: (document.getElementById("vencimiento")?.value || "").trim(),
-                        cvv: soloDigitos(document.getElementById("cvv")?.value || ""),
-                        nombre: (document.getElementById("nombre")?.value || "").trim(),
-                        apellido: (document.getElementById("apellido")?.value || "").trim(),
-                        email: (document.getElementById("email")?.value || "").trim()
-                    })
-                });
-                const datos = await respuesta.json();
-
-                if (datos.ok) {
-                    window.location.href = datos.redirigir || "confirmar.php";
-                    return;
-                }
-
-                mostrarErrorPago(datos.mensaje || "No se pudo procesar el pago.");
-                if (datos.redirigir) { window.location.href = datos.redirigir; return; }
-            } catch (error) {
-                mostrarErrorPago("No se pudo conectar en este momento. Inténtalo de nuevo.");
-            }
-
-            if (btnPagar) { btnPagar.textContent = "CONFIRMAR Y PAGAR"; btnPagar.disabled = false; }
+            // Sin preventDefault: los campos viajan por POST a confirmar.php y el
+            // botón conserva siempre el texto CONTINUAR.
         });
     }
 });

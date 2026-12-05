@@ -1,0 +1,251 @@
+/* ==========================================
+   SISTEMA DE DISEÑO GLOBAL (CINEFILO)
+   Paleta carbón neutro + acento celeste puntual.
+   Fondo principal: #14171F | Header/Pie: #0B0D12 | Tarjetas: #1C202B
+   Borde: #2A303E | Texto principal: #F8FAFC | Texto secundario: #94A3B8
+   Acento celeste (#38BDF8): unico uso para línea inferior de pestaña/paso activo y estados :hover.
+   ========================================== */
+
+:root {
+  --bg-header: #0B0D12;
+  --bg-cuerpo: #14171F;
+  --bg-tarjeta: #1C202B;
+  --bg-campo: #1C202B;
+  --color-texto: #F8FAFC;
+  --color-mutado: #94A3B8;
+  --color-primario: #38BDF8;
+  --color-primario-hover: #7DD3FC;
+  --color-secundario: #1C202B;
+  --color-borde: #2A303E;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+body { background-color: var(--bg-cuerpo); color: var(--color-texto); min-height: 100vh; display: flex; flex-direction: column; }
+
+.oculto { display: none !important; }
+.activo { display: block; }
+
+/* Header principal de 64px, sin línea inferior y alineado con la cuadrícula de cartelera. */
+.barra-navegacion {
+  background-color: var(--bg-header);
+  height: 64px;
+  min-height: 64px;
+  padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  border-bottom: none;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+}
+
+/* Mismo ancho (880px) y mismo padding horizontal que .contenedor-principal de cartelera. */
+.contenedor-nav {
+  max-width: 880px;
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.logo { display: block; line-height: 0; }
+.logo-header-img { height: 42px; width: auto; max-width: 210px; object-fit: contain; display: block; }
+
+/* Header del flujo de compra con pasos (mismo formato de 64px). */
+.header-reserva {
+  background-color: var(--bg-header);
+  height: 64px;
+  min-height: 64px;
+  padding: 0;
+  border-bottom: none;
+  box-shadow: none;
+  position: relative;
+  z-index: 10;
+}
+
+.contenedor-nav-reserva {
+  max-width: 880px;
+  width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+/* En pantallas pequeñas se conserva el padding lateral de .contenedor-principal. */
+@media (max-width: 900px) {
+  .contenedor-nav,
+  .contenedor-nav-reserva { padding: 0 1rem; }
+}
+
+.enlace-nav { color: var(--color-texto); text-decoration: none; margin-right: 1.5rem; font-weight: 500; }
+.icono-usuario { color: var(--color-texto); display: flex; align-items: center; transition: color 0.2s ease; padding: 0.5rem; text-decoration: none; }
+.icono-usuario:hover { color: var(--color-primario); }
+.icono-usuario svg { width: 26px; height: 26px; }
+
+.boton { padding: 0.75rem 1.25rem; border-radius: 6px; border: none; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+.boton-primario { background-color: #1D4ED8; color: #FFFFFF !important; }
+.boton-primario:hover { background-color: #1E40AF; color: #FFFFFF !important; }
+.boton-bloque { width: 100%; display: block; }
+
+/* Hover celeste puntual sobre enlaces, botones y controles interactivos */
+a:hover { color: var(--color-primario); }
+.boton:hover { background-color: var(--color-primario-hover); }
+
+/* Blindaje de botones: nunca letras celestes y texto blanco en los rellenos.
+   IMPORTANTE: solo se apuntan clases/IDs propios de botones de acción. Aquí NO
+   existe ningún selector `button` genérico: eso pintaba de blanco las butacas
+   del mapa de sala (.asiento-btn), el enlace de invitado y los controles de
+   fondo claro, que conservan su tinta oscura. */
+.boton,
+.boton-primario,
+.btn,
+a.btn,
+.btn-primario,
+.btn-secundario,
+.btn-modal-naranja,
+.btn-modal-azul,
+.btn-ir-reservar,
+.btn-opcion,
+.btn-hora,
+.btn-accion-regresar,
+.btn-accion-imprimir,
+.btn-aplicar-interno,
+.btn-reclamar,
+.btn-editar-avatar,
+.boton-auth.primario,
+.boton-pestana.activo {
+  color: #FFFFFF !important;
+}
+
+.boton:hover,
+.boton-primario:hover,
+.btn:hover,
+a.btn:hover,
+.btn-modal-naranja:hover,
+.btn-modal-azul:hover,
+.btn-ir-reservar:hover,
+.btn-opcion:hover,
+.btn-hora:hover,
+.btn-accion-regresar:hover,
+.btn-accion-imprimir:hover,
+.btn-aplicar-interno:hover,
+.btn-reclamar:hover,
+.btn-editar-avatar:hover,
+.boton-auth.primario:hover,
+.boton-pestana.activo:hover {
+  color: #FFFFFF !important;
+}
+
+/* Pie de página del proyecto */
+.barra-pie {
+  background-color: var(--bg-header);
+  margin-top: 5rem;
+  padding: 3rem 0 2rem 0;
+}
+.barra-pie .contenedor-pie {
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+.barra-pie h4 { color: var(--color-texto); font-size: 1rem; margin-bottom: 1rem; }
+.barra-pie ul { list-style: none; }
+.barra-pie ul li { margin-bottom: 0.5rem; }
+.barra-pie ul a { color: var(--color-mutado); text-decoration: none; }
+.barra-pie ul a:hover { color: var(--color-primario); }
+.barra-pie .pie-columnas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2rem;
+}
+.barra-pie .pie-columna h4 { color: var(--color-texto); font-size: 1rem; margin-bottom: 1rem; }
+.barra-pie .pie-columna ul { list-style: none; }
+.barra-pie .pie-columna ul li { margin-bottom: 0.5rem; }
+.barra-pie .pie-columna ul a { color: var(--color-mutado); text-decoration: none; }
+.barra-pie .pie-columna ul a:hover { color: var(--color-primario); }
+.barra-pie .pie-redes { display: flex; gap: 1rem; margin-top: 1.5rem; }
+.barra-pie .pie-redes a {
+  width: 42px; height: 42px; border-radius: 50%;
+  background-color: var(--bg-tarjeta); color: var(--color-texto);
+  display: flex; align-items: center; justify-content: center;
+  text-decoration: none; border: 1px solid var(--color-borde);
+}
+.barra-pie .pie-redes a:hover { color: var(--color-primario); border-color: var(--color-primario); }
+.barra-pie .pie-redes svg { width: 18px; height: 18px; fill: currentColor; }
+
+/* ==========================================
+   FRANJA PANORÁMICA DE LOS PASOS DE COMPRA
+   Póster vertical fijo a la izquierda y banner de la película de fondo.
+   ========================================== */
+.franja-pelicula-pasos {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #ffffff;
+  padding: 1.5rem 0;
+}
+
+.contenedor-franja-pasos {
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  box-sizing: border-box;
+}
+
+.poster-franja-pasos {
+  width: 74px;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 0;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: var(--bg-tarjeta);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.poster-franja-pasos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 0;
+}
+
+.detalles-franja-pasos { min-width: 0; }
+.detalles-franja-pasos h1 {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #ffffff;
+  margin: 0 0 0.3rem 0;
+}
+.detalles-franja-pasos p {
+  font-size: 0.92rem;
+  color: #e2e8f0;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .contenedor-franja-pasos { padding: 0 1rem; }
+}
+
+@media (max-width: 560px) {
+  .franja-pelicula-pasos { padding: 1.1rem 0; }
+  .contenedor-franja-pasos { gap: 1rem; }
+  .poster-franja-pasos { width: 66px; height: 98px; }
+  .detalles-franja-pasos h1 { font-size: 1.35rem; }
+  .detalles-franja-pasos p { font-size: 0.82rem; }
+}

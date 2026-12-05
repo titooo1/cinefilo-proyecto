@@ -4,22 +4,20 @@
 -- =====================================================================
 
 SET NAMES utf8mb4;
-SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
-SET FOREIGN_KEY_CHECKS = 0;
-
-CREATE DATABASE IF NOT EXISTS cinefilos
-  DEFAULT CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+SET time_zone = '-05:00';
+DROP DATABASE IF EXISTS cinefilos;
+CREATE DATABASE cinefilos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE cinefilos;
 
--- Sincronización de zona horaria: America/Panamá (UTC-5) en la base de datos.
-SET time_zone = '-05:00';
+SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
+SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS reserva;
 DROP TABLE IF EXISTS boleto;
 DROP TABLE IF EXISTS exhibicion;
 DROP TABLE IF EXISTS asiento;
 DROP TABLE IF EXISTS sala;
+DROP TABLE IF EXISTS banner_carrusel;
 DROP TABLE IF EXISTS pelicula;
 DROP TABLE IF EXISTS tipo_sala;
 DROP TABLE IF EXISTS sucursal;
@@ -59,7 +57,7 @@ CREATE TABLE tipo_sala (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- Salas: una sala activa por sucursal (Estandar, Premium e IMAX).
+-- Salas: 9 por sucursal (2D/3D/IMAX x Doblada/Subtitulada/Especial).
 -- ---------------------------------------------------------------------
 CREATE TABLE sala (
   id_sala      INT NOT NULL AUTO_INCREMENT,
@@ -85,6 +83,7 @@ CREATE TABLE pelicula (
   sinopsis         TEXT NOT NULL,
   poster           VARCHAR(200) NOT NULL,
   poster_respaldo  VARCHAR(200) NOT NULL DEFAULT '',
+  banner           VARCHAR(255) NULL,
   categoria        VARCHAR(20)  NOT NULL DEFAULT 'cartelera',
   fecha_estreno    DATE NOT NULL,
   reparto          VARCHAR(300) NOT NULL DEFAULT '-',
@@ -98,7 +97,22 @@ CREATE TABLE pelicula (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- Asientos por sala (filas A-K, columnas 1-12).
+-- Banners del carrusel principal.
+-- ---------------------------------------------------------------------
+CREATE TABLE banner_carrusel (
+  id_banner    INT NOT NULL AUTO_INCREMENT,
+  titulo       VARCHAR(120) NOT NULL,
+  imagen       VARCHAR(255) NOT NULL,
+  id_pelicula  INT NULL,
+  orden        INT NOT NULL DEFAULT 1,
+  activo       TINYINT(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (id_banner),
+  KEY idx_banner_orden (orden),
+  CONSTRAINT fk_banner_pelicula FOREIGN KEY (id_pelicula) REFERENCES pelicula (id_pelicula)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- Asientos por sala (filas A-K, columnas 1-12 = 132 asientos).
 -- ---------------------------------------------------------------------
 CREATE TABLE asiento (
   id_asiento      INT NOT NULL AUTO_INCREMENT,
@@ -114,7 +128,7 @@ CREATE TABLE asiento (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- Exhibiciones (funciones): proyección 2D/3D y pista de audio.
+-- Exhibiciones (funciones): proyección 2D/3D/IMAX y pista de audio.
 -- ---------------------------------------------------------------------
 CREATE TABLE exhibicion (
   id_exhibicion INT NOT NULL AUTO_INCREMENT,
@@ -129,12 +143,12 @@ CREATE TABLE exhibicion (
   KEY idx_exhibicion_pelicula_fecha (id_pelicula, fecha),
   CONSTRAINT fk_exhibicion_pelicula FOREIGN KEY (id_pelicula) REFERENCES pelicula (id_pelicula),
   CONSTRAINT fk_exhibicion_sala     FOREIGN KEY (id_sala) REFERENCES sala (id_sala),
-  CONSTRAINT chk_exhibicion_formato CHECK (formato IN ('2D', '3D')),
+  CONSTRAINT chk_exhibicion_formato CHECK (formato IN ('2D', '3D', 'IMAX')),
   CONSTRAINT chk_exhibicion_audio   CHECK (audio IN ('DOBLADA', 'SUBTITULADA', 'ORIGINAL'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
--- Clientes.
+-- Clientes (tabla de usuarios; queda vacía en la semilla).
 -- ---------------------------------------------------------------------
 CREATE TABLE cliente (
   id_cliente     INT NOT NULL AUTO_INCREMENT,
@@ -238,37 +252,70 @@ INSERT INTO tipo_sala (id_tipo_sala, descripcion, importe_adultos, importe_ninos
 (2, 'Premium', 6.50, 5.25, 3.25, 3.25),
 (3, 'IMAX', 10.00, 6.00, 8.00, 8.00);
 
+-- 9 salas por sucursal: 2D/3D/IMAX x Doblada/Subtitulada/Especial.
 INSERT INTO sala (id_sala, id_sucursal, id_tipo_sala, nombre_sala) VALUES
-(1, 1, 1, 'Sala 1'),
-(2, 2, 2, 'Sala 2'),
-(3, 3, 3, 'Sala 3');
+(1, 1, 1, 'Sala 2D Doblada'),
+(2, 1, 1, 'Sala 2D Subtitulada'),
+(3, 1, 1, 'Sala 2D Especial'),
+(4, 1, 2, 'Sala 3D Doblada'),
+(5, 1, 2, 'Sala 3D Subtitulada'),
+(6, 1, 2, 'Sala 3D Especial'),
+(7, 1, 3, 'Sala IMAX Doblada'),
+(8, 1, 3, 'Sala IMAX Subtitulada'),
+(9, 1, 3, 'Sala IMAX Especial'),
+(10, 2, 1, 'Sala 2D Doblada'),
+(11, 2, 1, 'Sala 2D Subtitulada'),
+(12, 2, 1, 'Sala 2D Especial'),
+(13, 2, 2, 'Sala 3D Doblada'),
+(14, 2, 2, 'Sala 3D Subtitulada'),
+(15, 2, 2, 'Sala 3D Especial'),
+(16, 2, 3, 'Sala IMAX Doblada'),
+(17, 2, 3, 'Sala IMAX Subtitulada'),
+(18, 2, 3, 'Sala IMAX Especial'),
+(19, 3, 1, 'Sala 2D Doblada'),
+(20, 3, 1, 'Sala 2D Subtitulada'),
+(21, 3, 1, 'Sala 2D Especial'),
+(22, 3, 2, 'Sala 3D Doblada'),
+(23, 3, 2, 'Sala 3D Subtitulada'),
+(24, 3, 2, 'Sala 3D Especial'),
+(25, 3, 3, 'Sala IMAX Doblada'),
+(26, 3, 3, 'Sala IMAX Subtitulada'),
+(27, 3, 3, 'Sala IMAX Especial');
 
-INSERT INTO pelicula (id_pelicula, nombre_pelicula, titulo_original, genero, duracion_min, clasificacion, sinopsis, poster, poster_respaldo, categoria, fecha_estreno, reparto, director, produccion) VALUES
-(1, 'Resident Evil: Noche Cero', 'Resident Evil: Noche Cero', 'ACCION, TERROR', 95, 'B15',
- 'Un mensajero médico queda atrapado en una noche de caos cuando una amenaza desconocida se desata en la ciudad. Para sobrevivir deberá atravesar las calles antes del amanecer.',
- 'assets/img/residentEv_cartelera.png', 'assets/img/avengerendgame_cartelera.png', 'destacada',
- '2026-09-17', 'Austin Abrams, Zach Cherry, Kali Reis', 'Zach Cregger', '-'),
-(2, 'Oasis: Don''t Look Back In Anger', 'Oasis: Don''t Look Back In Anger', 'Drama', 122, 'B',
- 'Un grupo de amigos revive sus mejores momentos a través de la música que los unió en una historia sobre el afecto, la nostalgia y las segundas oportunidades.',
- 'assets/img/cocardoelregreso.jpg', 'assets/img/donchepoelregreso.jpg', 'cartelera',
- '2026-06-12', '-', '-', '-'),
-(3, 'Robot Salvaje', 'Robot Salvaje', 'Animacion', 102, 'AA',
- 'Un niño y un robot salvaje forjan una amistad inesperada en un mundo donde la tecnología cambió para siempre la forma de vivir.',
- 'assets/img/avengerendgame.jpg', 'assets/img/AVENGERS_DOOMSDAY.jpg', 'cartelera',
- '2026-05-28', '-', '-', '-'),
-(4, 'Venom: El Último Baile', 'Venom: El Último Baile', 'Accion', 109, 'B15',
- 'Eddie Brock y Venom deberán enfrentar a una amenaza que los acecha desde las sombras en su último baile juntos.',
- 'assets/img/AVENGERS_DOOMSDAY.jpg', 'assets/img/avengerendgame.jpg', 'cartelera',
- '2026-07-03', '-', '-', '-'),
-(5, 'Tempestad', 'Tempestad', 'Suspenso', 105, 'B',
- 'Una ciudad costera vive un invierno de tormentas, secretos y decisiones que cambian sus vidas para siempre.',
- 'assets/img/bannerRE_peli.jpg', 'assets/img/cocardoelregreso.jpg', 'preventa',
- '2026-12-11', '-', '-', '-');
+INSERT INTO pelicula (id_pelicula, nombre_pelicula, titulo_original, genero, duracion_min, clasificacion, sinopsis, poster, poster_respaldo, banner, categoria, fecha_estreno, reparto, director, produccion) VALUES
+(1, 'Los Juegos del Hambre: Amanecer en la Cosecha', 'Los Juegos del Hambre', 'Accion, Distopia', 115, 'PG-13',
+ 'La resistencia se prepara para una nueva rebelion mientras las sombras de la cosecha se acercan.',
+ 'assets/img/hungergame.jpg', 'assets/img/hungergame.jpg', 'assets/img/bannerhungergame.jpg', 'cartelera',
+ '2026-09-25', 'Suzanne Collins, Billy Ray', 'Gary Ross', '-'),
+(2, 'Avengers: Doomsday', 'Avengers: Doomsday', 'Accion, Ciencia Ficcion', 150, 'PG-13',
+ 'Los heroes se enfrentan a una amenaza que amenaza con desmoronar el equilibrio del universo.',
+ 'assets/img/doomsday.png', 'assets/img/bannerdoomsday.jpg', 'assets/img/bannerdoomsday.jpg', 'cartelera',
+ '2026-10-10', 'Kevin Feige, Anthony Russo, Joe Russo', 'Anthony Russo', '-'),
+(3, 'Spider-Man: Brand New Day', 'Spider-Man: Brand New Day', 'Accion, Superheroe', 140, 'PG',
+ 'Un nuevo Spider-Man redefine su camino mientras el peligro se acerca a Nueva York.',
+ 'assets/img/spidernewday.png', 'assets/img/spidernewday.png', 'assets/img/spidernewday.png', 'cartelera',
+ '2026-10-17', 'Marvel Studios', 'Jon Watts', '-'),
+(4, 'BTS World Tour: Arirang', 'BTS World Tour', 'Concierto, Musical', 120, 'G',
+ 'La agencia de K-Pop presenta una nueva etapa mundial con su show Arirang.',
+ 'assets/img/bts.png', 'assets/img/bts.png', 'assets/img/bts.png', 'cartelera',
+ '2026-10-24', 'Big Hit Music', 'Bang PD', '-'),
+(5, 'Dune: Parte Tres', 'Dune: Part Three', 'Ciencia Ficcion, Aventura', 155, 'PG-13',
+ 'La familia Atreides enfrenta las fuerzas que rodean el planeta Arrakis en la tercera entrega.',
+ 'assets/img/dune3.png', 'assets/img/dune3.png', 'assets/img/dune3.png', 'preventa',
+ '2026-12-17', 'Frank Herbert, Denis Villeneuve', 'Denis Villeneuve', '-');
+
+-- 5 banners activos del carrusel principal.
+INSERT INTO banner_carrusel (id_banner, titulo, imagen, id_pelicula, orden, activo) VALUES
+(1, 'Banner Los Juegos del Hambre', 'assets/img/bannerhungergame.jpg', 1, 1, 1),
+(2, 'Banner Avengers: Doomsday', 'assets/img/bannerdoomsday.jpg', 2, 2, 1),
+(3, 'Banner Coco: El Regreso', 'assets/img/cocardoelregreso.jpg', NULL, 3, 1),
+(4, 'Banner Don Chepo: El Regreso', 'assets/img/donchepoelregreso.jpg', NULL, 4, 1),
+(5, 'Banner Avengers: Endgame', 'assets/img/avengerendgame.jpg', NULL, 5, 1);
 
 INSERT INTO cupon (id_cupon, codigo, descuento, activo) VALUES
 (1, 'CINE2026', 0.65, 1);
 
--- Asientos generados de forma compacta: 11 filas x 12 columnas por sala.
+-- Asientos generados de forma compacta: 11 filas x 12 columnas por sala (132).
 INSERT INTO asiento (id_sala, fila, columna, es_acompanante)
 SELECT s.id_sala,
        f.fila,
@@ -288,47 +335,56 @@ CROSS JOIN (
   SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12
 ) n;
 
--- Funciones de hoy y mañana en 2D/3D y en sala IMAX.
--- Semilla completa de exhibiciones activas para hoy (+0) hasta +4 días en las 3 sucursales
-INSERT INTO exhibicion (id_pelicula, id_sala, fecha, horario, formato, audio) VALUES
--- DÍA 0 (HOY - incluye función nocturna 23:55 para probar a cualquier hora)
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 0 DAY), '23:55:00', '2D', 'SUBTITULADA'),
-(2, 2, DATE_ADD(CURDATE(), INTERVAL 0 DAY), '23:55:00', '3D', 'ORIGINAL'),
-(3, 3, DATE_ADD(CURDATE(), INTERVAL 0 DAY), '23:55:00', '3D', 'DOBLADA'),
-
--- DÍA +1
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '15:00:00', '2D', 'DOBLADA'),
-(2, 1, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '18:00:00', '2D', 'ORIGINAL'),
-(3, 1, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '21:00:00', '2D', 'SUBTITULADA'),
-(2, 2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '16:00:00', '3D', 'ORIGINAL'),
-(4, 2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '19:30:00', '3D', 'SUBTITULADA'),
-(1, 3, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '17:00:00', '2D', 'SUBTITULADA'),
-(4, 3, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '20:30:00', '3D', 'DOBLADA'),
-
--- DÍA +2
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '15:30:00', '2D', 'SUBTITULADA'),
-(3, 1, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '18:30:00', '2D', 'DOBLADA'),
-(4, 1, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '21:15:00', '2D', 'ORIGINAL'),
-(2, 2, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '16:30:00', '3D', 'ORIGINAL'),
-(1, 2, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '20:00:00', '3D', 'SUBTITULADA'),
-(3, 3, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '17:30:00', '2D', 'DOBLADA'),
-(2, 3, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '20:45:00', '3D', 'ORIGINAL'),
-
--- DÍA +3
-(2, 1, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '15:00:00', '2D', 'ORIGINAL'),
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '18:00:00', '2D', 'DOBLADA'),
-(4, 1, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '21:00:00', '2D', 'SUBTITULADA'),
-(3, 2, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '16:15:00', '2D', 'DOBLADA'),
-(2, 2, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '19:45:00', '3D', 'ORIGINAL'),
-(1, 3, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '17:15:00', '2D', 'SUBTITULADA'),
-(4, 3, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '20:15:00', '3D', 'DOBLADA'),
-
--- DÍA +4
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '15:45:00', '2D', 'SUBTITULADA'),
-(4, 1, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '19:00:00', '2D', 'ORIGINAL'),
-(2, 2, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '17:00:00', '3D', 'ORIGINAL'),
-(3, 2, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '20:30:00', '2D', 'DOBLADA'),
-(4, 3, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '16:45:00', '3D', 'DOBLADA'),
-(1, 3, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '19:30:00', '2D', 'SUBTITULADA');
+-- =====================================================================
+-- EXHIBICIONES
+-- Cartelera: desde 2026-12-07 hasta 2026-12-14.
+-- Preventa Dune: 2026-12-17 a 2026-12-23.
+-- Para cada sucursal/fecha/formato las 4 películas de cartelera rotan entre
+-- las 3 salas (Doblada, Subtitulada, Especial) y los 3 horarios; así cada
+-- película tiene 2D, 3D, IMAX y ambas pistas de audio a lo largo de la semana.
+-- =====================================================================
+INSERT INTO exhibicion (id_pelicula, id_sala, fecha, horario, formato, audio)
+SELECT
+  CASE
+    WHEN d.fecha >= '2026-12-17' THEN 5
+    WHEN sl.a = 2 AND tm.k IN (0, 1)
+      THEN 1 + MOD(d.n + (sl.id_sucursal - 1) + sl.f + 3, 4)
+    ELSE 1 + MOD(d.n + (sl.id_sucursal - 1) + sl.f + tm.k, 4)
+  END AS id_pelicula,
+  sl.id_sala,
+  d.fecha,
+  tm.hora,
+  CASE sl.f WHEN 0 THEN '2D' WHEN 1 THEN '3D' ELSE 'IMAX' END AS formato,
+  CASE
+    WHEN sl.a = 0 THEN 'DOBLADA'
+    WHEN sl.a = 1 THEN 'SUBTITULADA'
+    WHEN tm.k = 1 THEN 'SUBTITULADA'
+    ELSE 'DOBLADA'
+  END AS audio
+FROM (
+  SELECT DATE_ADD('2026-12-07', INTERVAL n DAY) AS fecha, n
+  FROM (
+    SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL
+    SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL
+    SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11 UNION ALL
+    SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14 UNION ALL SELECT 15 UNION ALL
+    SELECT 16
+  ) numeros
+  WHERE DATE_ADD('2026-12-07', INTERVAL n DAY) BETWEEN '2026-12-07' AND '2026-12-14'
+     OR DATE_ADD('2026-12-07', INTERVAL n DAY) BETWEEN '2026-12-17' AND '2026-12-23'
+) d
+CROSS JOIN (
+  SELECT id_sala,
+         id_sucursal,
+         FLOOR(((id_sala - 1) % 9) / 3) AS f,
+         ((id_sala - 1) % 9) % 3 AS a
+  FROM sala
+) sl
+CROSS JOIN (
+  SELECT '14:30:00' AS hora, 0 AS k
+  UNION ALL SELECT '18:00:00', 1
+  UNION ALL SELECT '21:15:00', 2
+) tm
+ORDER BY d.fecha, sl.id_sala, tm.hora;
 
 COMMIT;

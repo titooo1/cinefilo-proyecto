@@ -116,7 +116,8 @@ function avanzarAAsientos() {
 
     document.getElementById('paso-hdr-1').classList.remove('activo');
     document.getElementById('paso-hdr-2').classList.add('activo');
-    document.getElementById('texto-regresar').textContent = 'VOLVER';
+    // El botón inferior izquierdo siempre dice REGRESAR (nunca VOLVER).
+    document.getElementById('texto-regresar').textContent = 'REGRESAR';
 
     construirMapaSala();
     actualizarResumenTotales();

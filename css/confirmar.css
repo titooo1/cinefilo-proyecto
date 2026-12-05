@@ -33,9 +33,10 @@ body.body-confirmacion {
    1. HEADER PERSISTENTE
    ===================================================== */
 .header-reserva {
-  background-color: #020919;
+  background-color: var(--bg-header);
   padding: 1.1rem 0;
-  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+  border-bottom: none;
+  box-shadow: none;
   position: relative;
   z-index: 10;
 }
@@ -58,10 +59,10 @@ body.body-confirmacion {
   letter-spacing: 0.5px;
 }
 
-.paso-item { color: #94a3b8; text-decoration: none; }
-/* Paso activo: sobre el header marino (cian 8.68:1). */
-.paso-item.activo { color: #38bdf8; font-weight: 700; }
-.flecha { color: #64748b; font-size: 0.8rem; }
+.paso-item { color: var(--color-mutado); text-decoration: none; }
+/* Paso activo: línea inferior en celeste (#38BDF8). */
+.paso-item.activo { color: var(--color-primario); font-weight: 700; box-shadow: inset 0 -2px 0 0 var(--color-primario); }
+.flecha { color: var(--color-mutado); font-size: 0.8rem; }
 
 /* =====================================================
    2. CONTENEDOR PRINCIPAL
@@ -126,9 +127,33 @@ body.body-confirmacion {
   color: var(--tenue);
 }
 
+.carga-timer {
+  margin: 0.35rem 0 0 0;
+  font-size: 0.92rem;
+  color: #64748B;
+}
+
+.carga-fallo-msg {
+  margin: 0.55rem 0 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+/* Puntos suspensivos literales con pulso suave para no alterar el texto exacto. */
+.puntos-suspensivos {
+  display: inline-block;
+  animation: pulsoPuntos 1.2s ease-in-out infinite;
+}
+
+@keyframes pulsoPuntos {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 1; }
+}
+
 .carga-pasos {
   list-style: none;
-  margin: 1.6rem 0 0 0;
+  margin: 1.75rem 0 0 0;
   padding: 0;
   display: grid;
   gap: 0.7rem;
@@ -160,17 +185,108 @@ body.body-confirmacion {
   color: #ffffff;
 }
 
-.carga-pasos li.activo { color: var(--tinta); font-weight: 600; }
-.carga-pasos li.activo::before {
-  border-color: var(--azul-cinefilo);
-  border-top-color: transparent;
-  animation: girar 0.8s linear infinite;
+/* Indicador circular del paso en proceso: aro gris con cabeza azul girando. */
+@keyframes girarPaso {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.carga-pasos li.activo { color: #0B0D12; font-weight: 700; }
+.carga-pasos li.activo::before,
+.carga-pasos li.activo .indicador-paso,
+.carga-pasos li.activo .paso-icono {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid #CBD5E1;
+  border-top-color: #1D4ED8;
+  border-radius: 50%;
+  background: transparent;
+  animation: girarPaso 0.75s linear infinite;
 }
 
 .carga-pasos li.hecho { color: var(--tinta-suave); }
 .carga-pasos li.hecho::before { content: "✓"; background-color: var(--verde); border-color: var(--verde); }
 
-@keyframes girar { to { transform: rotate(360deg); } }
+/* Pago rechazado o tiempo agotado: X roja y pasos siguientes en gris. */
+.carga-pasos li.fallo { color: #dc2626; font-weight: 600; }
+.carga-pasos li.fallo::before {
+  content: "✕";
+  background-color: #dc2626;
+  border-color: #dc2626;
+  animation: none;
+}
+.carga-pasos li.pendiente { color: #94a3b8; }
+.carga-pasos li.pendiente::before {
+  border-color: #cbd5e1;
+  animation: none;
+}
+
+/* =====================================================
+   3b. CAÍDA DEL CINEFILITO (DESACELERACIÓN + FUNDIDO)
+   ===================================================== */
+.contenedor-mascota-carga { position: relative; }
+
+.video-corriendo {
+  position: relative;
+  z-index: 1;
+  transition: transform 1.2s ease-in, opacity 1.2s ease-in;
+  transform-origin: 50% 85%;
+}
+
+.escena-caida {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s ease-in;
+}
+
+.contenedor-mascota-carga.cayendo .video-corriendo {
+  opacity: 0;
+  transform: rotate(10deg) translateY(16px) scale(0.94);
+}
+
+.contenedor-mascota-carga.cayendo .escena-caida { opacity: 1; }
+
+.video-caido { width: 100%; height: 100%; object-fit: contain; }
+
+/* El atributo hidden debe vencer a los display:block/flex de las escenas. */
+.video-caido[hidden],
+.caida-svg[hidden] { display: none !important; }
+
+.caida-svg {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #ffffff;
+}
+
+.caida-svg svg { width: 100%; height: 100%; display: block; }
+
+.fantasma-caida {
+  animation: flotarFantasma 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes flotarFantasma {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-corriendo,
+  .escena-caida { transition: none; }
+  .fantasma-caida { animation: none; }
+  .puntos-suspensivos { animation: none; opacity: 1; }
+}
 
 /* =====================================================
    4. BOLETO PLANO HORIZONTAL
@@ -193,20 +309,28 @@ body.body-confirmacion {
 
 .ticket-superior-grid {
   display: grid;
-  grid-template-columns: 115px minmax(0, 1fr);
+  grid-template-columns: 110px minmax(0, 1fr);
   gap: 1.4rem;
-  align-items: stretch;
+  align-items: start;
   margin-bottom: 1.2rem;
 }
 
 .ticket-poster-recto {
-  width: 115px;
-  height: 155px;
+  width: 110px;
+  height: 165px;
+  aspect-ratio: 2 / 3;
   border-radius: 0;
   overflow: hidden;
   background-color: #e2e8f0;
 }
-.img-poster { width: 100%; height: 100%; object-fit: cover; display: block; }
+.img-poster {
+  width: 110px;
+  height: 165px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 0;
+  display: block;
+}
 
 .ticket-info-peli {
   min-width: 0;
@@ -400,11 +524,11 @@ body.body-confirmacion {
   transition: background-color 0.2s;
 }
 
-.btn-accion-regresar { background-color: #334155; color: #ffffff; }
-.btn-accion-regresar:hover { background-color: #1e293b; }
+.btn-accion-regresar { background-color: #334155; color: #FFFFFF !important; }
+.btn-accion-regresar:hover { background-color: #1e293b; color: #FFFFFF !important; }
 
-.btn-accion-imprimir { background-color: var(--azul-boton-imprimir); color: #ffffff; }
-.btn-accion-imprimir:hover { background-color: var(--azul-boton-imprimir-hover); }
+.btn-accion-imprimir { background-color: var(--azul-boton-imprimir); color: #FFFFFF !important; }
+.btn-accion-imprimir:hover { background-color: var(--azul-boton-imprimir-hover); color: #FFFFFF !important; }
 
 /* Responsive */
 @media (max-width: 820px) {
@@ -418,8 +542,9 @@ body.body-confirmacion {
 }
 
 @media (max-width: 540px) {
-  .ticket-superior-grid { grid-template-columns: 95px minmax(0, 1fr); gap: 1.1rem; }
-  .ticket-poster-recto { width: 95px; height: 135px; }
+  .ticket-superior-grid { grid-template-columns: 110px minmax(0, 1fr); gap: 1.1rem; }
+  .ticket-poster-recto,
+  .img-poster { width: 110px; height: 165px; aspect-ratio: 2 / 3; }
   .ticket-titulo { font-size: 1.25rem; }
   .grid-datos-funcion { gap: 1.2rem; }
 }
@@ -460,12 +585,30 @@ body.body-confirmacion {
   .encabezado-impresion {
     display: flex !important;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     padding-bottom: 0.8rem;
     margin-bottom: 1.5rem;
     border-bottom: 2px solid #03122e;
     font-size: 0.9rem;
     color: #475569;
+  }
+
+  .logo-impresion {
+    height: 38px;
+    width: auto;
+    max-width: 220px;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* La portada vertical oficial también se imprime completa. */
+  .ticket-poster-recto,
+  .img-poster {
+    width: 110px;
+    height: 165px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: 0;
   }
 
   .marca-impresion {

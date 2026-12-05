@@ -8,7 +8,7 @@ require_once __DIR__ . '/logica.php';
 
 // SELECT común de una exhibición con película, sala, sucursal y precios.
 const EXHIBICION_COMPLETA_SQL = "SELECT e.id_exhibicion, e.id_pelicula, e.id_sala, e.fecha, e.horario, e.formato, e.audio,
-       p.nombre_pelicula, p.clasificacion, p.poster, p.categoria,
+       p.nombre_pelicula, p.clasificacion, p.poster, p.poster_respaldo, p.banner, p.categoria,
        s.nombre_sala,
        su.nombre_sucursal, su.direccion,
        t.descripcion AS tipo_sala,
@@ -22,7 +22,7 @@ INNER JOIN tipo_sala t ON t.id_tipo_sala = s.id_tipo_sala";
 // Lista las películas de cartelera y preventa; sin parámetros; retorna array de filas.
 function listarCartelera(): array
 {
-    $sql = "SELECT id_pelicula, nombre_pelicula, clasificacion, duracion_min, poster, poster_respaldo, categoria
+    $sql = "SELECT id_pelicula, nombre_pelicula, clasificacion, duracion_min, poster, poster_respaldo, banner, categoria
             FROM pelicula
             WHERE categoria IN ('cartelera', 'preventa')
             ORDER BY id_pelicula";
@@ -69,7 +69,13 @@ function horariosDisponibles(int $peliculaId, int $sucursalId, string $fecha, st
         return [];
     }
 
-    $filtros = ['e.id_pelicula = ?', 's.id_sucursal = ?', 'e.fecha = ?'];
+    // Si la fecha es hoy, solo se muestran funciones que aún no han comenzado.
+    $filtros = [
+        'e.id_pelicula = ?',
+        's.id_sucursal = ?',
+        'e.fecha = ?',
+        '(e.fecha > CURDATE() OR e.horario >= CURRENT_TIME)',
+    ];
     $params  = [$peliculaId, $sucursalId, $fecha];
 
     if ($formato === 'IMAX') {
@@ -131,6 +137,23 @@ function formatosDePelicula(int $peliculaId): array
         'proyeccion' => $formatos,
         'audio'      => array_values(array_intersect(['DOBLADA', 'SUBTITULADA', 'ORIGINAL'], array_keys($audio))),
     ];
+}
+
+// Lista las fechas con funciones de una película desde hoy; recibe id; retorna array de 'Y-m-d'.
+function fechasDePelicula(int $peliculaId): array
+{
+    $stmt = conexion()->prepare(
+        'SELECT DISTINCT fecha
+         FROM exhibicion
+         WHERE id_pelicula = ? AND fecha >= CURDATE()
+         ORDER BY fecha ASC'
+    );
+    $stmt->execute([$peliculaId]);
+
+    return array_map(
+        static fn (array $fila): string => (string) $fila['fecha'],
+        $stmt->fetchAll()
+    );
 }
 
 // Obtiene una exhibición completa por id; recibe id; retorna fila o null.
@@ -274,4 +297,17 @@ function obtenerCupon(string $codigo): ?array
     $stmt->execute([$codigo]);
     $fila = $stmt->fetch();
     return $fila === false ? null : $fila;
+}
+
+// Lista los banners activos del carrusel principal; sin parámetros; retorna array de banners con su película.
+function listarBannersCarrusel(): array
+{
+    $sql = 'SELECT b.id_banner, b.titulo, b.imagen, b.id_pelicula, p.nombre_pelicula
+            FROM banner_carrusel b
+            LEFT JOIN pelicula p ON p.id_pelicula = b.id_pelicula
+            WHERE b.activo = 1
+            ORDER BY b.orden ASC';
+    $stmt = conexion()->prepare($sql);
+    $stmt->execute();
+    return $stmt->fetchAll();
 }

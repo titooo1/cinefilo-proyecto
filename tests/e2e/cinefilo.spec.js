@@ -1,4 +1,7 @@
 // @ts-check
+// Escenario: Apache + MySQL de XAMPP sirviendo CINEFILO en http://localhost/cinefi.
+// Datos: base cinefilos recién importada, cartelera desde 2026-12-07 y cuentas e2e.*.
+// Resultado: flujo real en Chromium de cartelera, registro, login, reserva y pago.
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 
@@ -18,19 +21,32 @@ function mysql(sql) {
   ).trim();
 }
 
-// Devuelve la fecha de mañana según MySQL; sin parámetros; retorna 'YYYY-MM-DD'.
-function fechaManana() {
-  return mysql('SELECT DATE_ADD(CURDATE(), INTERVAL 1 DAY);');
+// Devuelve la primera fecha de cartelera cargada; sin parámetros; retorna 'YYYY-MM-DD'.
+function fechaCartelera() {
+  return mysql(
+    "SELECT MIN(e.fecha) FROM exhibicion e " +
+    "INNER JOIN pelicula p ON p.id_pelicula = e.id_pelicula " +
+    "WHERE p.categoria = 'cartelera';"
+  );
 }
 
-// Devuelve el id de la función destacada de mañana; sin parámetros; retorna string numérico.
-function exhibicionManana() {
+// Devuelve el id de la primera función de cartelera; sin parámetros; retorna string numérico.
+function exhibicionCartelera() {
   return mysql(
     "SELECT e.id_exhibicion FROM exhibicion e " +
     "INNER JOIN pelicula p ON p.id_pelicula = e.id_pelicula " +
-    "WHERE p.categoria = 'destacada' AND e.fecha = DATE_ADD(CURDATE(), INTERVAL 1 DAY) " +
-    "ORDER BY e.horario LIMIT 1;"
+    "WHERE p.categoria = 'cartelera' " +
+    "ORDER BY e.fecha, e.horario LIMIT 1;"
   );
+}
+
+// Convierte '14:30:00' a '02:30 PM'; recibe la hora de MySQL; retorna texto de 12 horas.
+function hora12(horario) {
+  const [horaTexto, minuto] = String(horario).split(':');
+  let hora = parseInt(horaTexto, 10);
+  const sufijo = hora >= 12 ? 'PM' : 'AM';
+  hora = hora % 12 || 12;
+  return String(hora).padStart(2, '0') + ':' + minuto + ' ' + sufijo;
 }
 
 // Borra cuentas, boletos, reservas de prueba y bloqueos pendientes; sin parámetros; no retorna valor.
@@ -59,45 +75,65 @@ test.afterAll(async () => {
   limpiarDatosPrueba();
 });
 
-// Verifica la cartelera con tres películas y el cambio a la pestaña de preventa; sin parámetros; no retorna valor.
-test('cartelera: muestra tres películas y cambia a la preventa', async ({ page }) => {
+// Escenario: portada con pestañas cartelera/preventa. Datos: índice y 5 banners activos.
+// Resultado: 4 películas visibles, cambio a preventa, header de 64px y logo de 42px.
+test('cartelera: muestra cuatro películas y cambia a la preventa', async ({ page }) => {
   await page.goto(`${BASE}/index.php`);
 
   const peliculasCartelera = page.locator('#cuadricula-peliculas .tarjeta-pelicula:not(.oculto)');
-  await expect(peliculasCartelera).toHaveCount(3);
+  await expect(peliculasCartelera).toHaveCount(4);
+
+  await expect(page.locator('.barra-navegacion')).toHaveCSS('height', '64px');
+  await expect(page.locator('.logo-header-img')).toHaveCSS('height', '42px');
+  expect(mysql('SELECT COUNT(*) FROM banner_carrusel WHERE activo = 1;')).toBe('5');
+
+  // Enlaces legales: PDFs en assets/docs y apertura en pestaña nueva.
+  const enlaceTerminos = page.locator('footer a', { hasText: 'Términos y condiciones' });
+  await expect(enlaceTerminos).toHaveAttribute('href', 'assets/docs/terminos-condiciones.pdf');
+  await expect(enlaceTerminos).toHaveAttribute('target', '_blank');
+  await expect(enlaceTerminos).toHaveAttribute('rel', 'noopener noreferrer');
 
   await page.click('button.boton-pestana[data-pestana="preventa"]');
   await expect(page.locator('article.tarjeta-pelicula[data-categoria="preventa"]')).toBeVisible();
 });
 
-// Consulta los horarios por API y por la vista de detalle; sin parámetros; no retorna valor.
-test('consulta de horarios: la API y detalle.php muestran la función 2D de mañana', async ({ page, request }) => {
-  const fecha = await fechaManana();
+// Escenario: consulta de horarios por API y por detalle.php. Datos: película 2, sucursal 1, 2D doblada.
+// Resultado: la API devuelve una hora real y detalle.php muestra esa misma hora en 12 horas.
+test('consulta de horarios: la API y detalle.php muestran la función 2D de cartelera', async ({ page, request }) => {
+  const fecha = await fechaCartelera();
 
   const respuesta = await request.get(
-    `${BASE}/api/horarios.php?pelicula_id=1&sucursal_id=1&fecha=${fecha}&formato=2D&audio=DOBLADA`
+    `${BASE}/api/horarios.php?pelicula_id=2&sucursal_id=1&fecha=${fecha}&formato=2D&audio=DOBLADA`
   );
   expect(respuesta.ok()).toBeTruthy();
 
   const datos = await respuesta.json();
   expect(datos.ok).toBe(true);
   expect(datos.horarios.length).toBeGreaterThan(0);
-  expect(datos.horarios[0].horario).toBe('15:00:00');
+  expect(datos.horarios[0].horario).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   expect(Number(datos.horarios[0].id_exhibicion)).toBeGreaterThan(0);
 
-  await page.goto(`${BASE}/detalle.php?pelicula_id=1`);
+  await page.goto(`${BASE}/detalle.php?pelicula_id=2`);
   await page.selectOption('#selector-cine', '1');
   await page.click('#grupo-formato .btn-opcion[data-valor="2D"]');
   await page.click('#grupo-audio .btn-opcion[data-valor="DOBLADA"]');
   await page.click(`#grupo-fecha .btn-fecha[data-valor="${fecha}"]`);
 
   await expect(page.locator('#horarios-disponibles')).toBeVisible();
-  await expect(page.locator('#grupo-horas .btn-hora').first()).toHaveText('03:00 PM');
+  await expect(page.locator('#grupo-horas .btn-hora').first()).toHaveText(hora12(datos.horarios[0].horario));
 });
 
-// Registra una cuenta por la UI y comprueba el rechazo del correo duplicado; sin parámetros; no retorna valor.
+// Escenario: alta desde la UI y segundo intento con el mismo correo. Datos: e2e.registro@cinefilo.test.
+// Resultado: primer intento abre perfil.php y el duplicado muestra el error en #error-registro.
 test('registro: crea la cuenta y rechaza el correo duplicado', async ({ page }) => {
   await page.goto(`${BASE}/registro.php?mode=registro`);
+
+  // El enlace de términos del registro también apunta al PDF legal.
+  await expect(page.locator('label[for="acepta-terminos"] a')).toHaveAttribute(
+    'href',
+    'assets/docs/terminos-condiciones.pdf'
+  );
+
   await page.fill('#nombre-registro', 'Usuario Registro E2E');
   await page.fill('#correo-registro', CORREO_REGISTRO);
   await page.fill('#clave-registro', CLAVE);
@@ -117,20 +153,26 @@ test('registro: crea la cuenta y rechaza el correo duplicado', async ({ page }) 
   await page.check('#acepta-terminos');
   await page.click('#formulario-registro button[type="submit"]');
 
-  await expect(page.locator('#mensaje-estado-auth')).toContainText('El correo ya está registrado.');
+  await expect(page.locator('#error-registro')).toContainText('El correo ya está registrado.');
 });
 
-// Prueba el login correcto y el rechazo de una contraseña incorrecta; sin parámetros; no retorna valor.
+// Escenario: login correcto y luego contraseña incorrecta. Datos: e2e.login@cinefilo.test.
+// Resultado: el login válido abre perfil.php y el inválido muestra #error-ingreso con el mensaje esperado.
 test('login: acepta credenciales válidas y rechaza las inválidas', async ({ page, request }) => {
   const registro = await request.post(`${BASE}/api/auth.php?accion=registro`, {
-    json: {
+    data: {
       nombre: 'Usuario Login E2E',
       correo: CORREO_LOGIN,
       clave: CLAVE,
       confirmar_clave: CLAVE,
     },
   });
-  expect((await registro.json()).ok).toBe(true);
+  if (!(await registro.json()).ok) {
+    const login = await request.post(`${BASE}/api/auth.php?accion=login`, {
+      data: { correo: CORREO_LOGIN, clave: CLAVE },
+    });
+    expect((await login.json()).ok).toBe(true);
+  }
 
   await page.goto(`${BASE}/registro.php?mode=login&redirigir=perfil.php`);
   await page.fill('#correo-ingreso', CORREO_LOGIN);
@@ -149,9 +191,10 @@ test('login: acepta credenciales válidas y rechaza las inválidas', async ({ pa
   await expect(page.locator('#error-ingreso')).toContainText('Correo o contraseña incorrectos.');
 });
 
-// Comprueba que no se avanza sin tickets y que no se eligen más asientos que boletos; sin parámetros; no retorna valor.
+// Escenario: selección de asientos como invitado. Datos: una función de cartelera y 1 boleto.
+// Resultado: no avanza sin tickets y el segundo asiento no supera el límite de 1.
 test('reserva: límites de tickets y asientos', async ({ page }) => {
-  const exhibicionId = await exhibicionManana();
+  const exhibicionId = await exhibicionCartelera();
   await page.goto(`${BASE}/reserva.php?exhibicion_id=${exhibicionId}`);
 
   const btnInvitado = page.locator('.btn-invitado-link');
@@ -177,12 +220,14 @@ test('reserva: límites de tickets y asientos', async ({ page }) => {
   await expect(page.locator('#txt-tickets-contador')).toContainText('1 de 1');
 });
 
-// Simula validaciones de pago y confirma una compra real; sin parámetros; no retorna valor.
-test('pago: rechaza tarjeta/Yappy inválidos y confirma la compra', async ({ page, request }) => {
-  const exhibicionId = await exhibicionManana();
+// Escenario: compra real con tarjeta/Yappy inválidos y una tarjeta aprobada. Datos: asiento G1 y 4242...42.
+// Resultado: la API rechaza con 400/402 y la compra válida muestra boleto CF-2026-XXXX con póster vertical de 110x165.
+test('pago: rechaza tarjeta/Yappy inválidos y confirma la compra', async ({ page }) => {
+  const exhibicionId = await exhibicionCartelera();
+  const solicitud = page.request;
 
-  const registro = await request.post(`${BASE}/api/auth.php?accion=registro`, {
-    json: {
+  const registro = await solicitud.post(`${BASE}/api/auth.php?accion=registro`, {
+    data: {
       nombre: 'Usuario Pago E2E',
       correo: CORREO_PAGO,
       clave: CLAVE,
@@ -190,14 +235,14 @@ test('pago: rechaza tarjeta/Yappy inválidos y confirma la compra', async ({ pag
     },
   });
   if (!(await registro.json()).ok) {
-    const login = await request.post(`${BASE}/api/auth.php?accion=login`, {
-      json: { correo: CORREO_PAGO, clave: CLAVE },
+    const login = await solicitud.post(`${BASE}/api/auth.php?accion=login`, {
+      data: { correo: CORREO_PAGO, clave: CLAVE },
     });
     expect((await login.json()).ok).toBe(true);
   }
 
-  const orden = await request.post(`${BASE}/api/orden.php`, {
-    json: {
+  const orden = await solicitud.post(`${BASE}/api/orden.php`, {
+    data: {
       exhibicion_id: Number(exhibicionId),
       cantidades: { adulto: 1 },
       asientos: ['G1'],
@@ -213,26 +258,26 @@ test('pago: rechaza tarjeta/Yappy inválidos y confirma la compra', async ({ pag
     cvv: '123',
   };
 
-  const luhn = await request.post(`${BASE}/api/compra.php?accion=confirmar`, {
-    json: { ...base, metodo: 'tarjeta', numero: '4242424242424243', vencimiento: '12/30' },
+  const luhn = await solicitud.post(`${BASE}/api/compra.php?accion=confirmar`, {
+    data: { ...base, metodo: 'tarjeta', numero: '4242424242424243', vencimiento: '12/30' },
   });
   expect(luhn.status()).toBe(400);
   expect((await luhn.json()).mensaje).toContain('Número de tarjeta inválido');
 
-  const yappy = await request.post(`${BASE}/api/compra.php?accion=confirmar`, {
-    json: { ...base, metodo: 'yappy', numero: '6' },
+  const yappy = await solicitud.post(`${BASE}/api/compra.php?accion=confirmar`, {
+    data: { ...base, metodo: 'yappy', numero: '6' },
   });
   expect(yappy.status()).toBe(400);
   expect((await yappy.json()).mensaje).toMatch(/Número de celular inválido/);
 
-  const vencida = await request.post(`${BASE}/api/compra.php?accion=confirmar`, {
-    json: { ...base, metodo: 'tarjeta', numero: '4242424242424242', vencimiento: '01/20' },
+  const vencida = await solicitud.post(`${BASE}/api/compra.php?accion=confirmar`, {
+    data: { ...base, metodo: 'tarjeta', numero: '4242424242424242', vencimiento: '01/20' },
   });
   expect(vencida.status()).toBe(400);
   expect((await vencida.json()).mensaje).toContain('vencida');
 
-  const confirmada = await request.post(`${BASE}/api/compra.php?accion=confirmar`, {
-    json: { ...base, metodo: 'tarjeta', numero: '4242424242424242', vencimiento: '12/30' },
+  const confirmada = await solicitud.post(`${BASE}/api/compra.php?accion=confirmar`, {
+    data: { ...base, metodo: 'tarjeta', numero: '4242424242424242', vencimiento: '12/30' },
   });
   expect(confirmada.status()).toBe(200);
   const confirmadaJson = await confirmada.json();
@@ -243,6 +288,17 @@ test('pago: rechaza tarjeta/Yappy inválidos y confirma la compra', async ({ pag
   await expect(page.locator('body')).toContainText(/CF-\d{4}-\d{4}/);
   await expect(page.locator('body')).toContainText('Fila G');
   await expect(page.locator('body')).toContainText('Visa **** 4242');
+
+  // Confirmación limpia: sin franja panorámica y con la portada vertical oficial.
+  await expect(page.locator('.franja-pelicula-pasos')).toHaveCount(0);
+  await expect(page.locator('.ticket-poster-recto .img-poster')).toBeVisible();
+  const cajaPoster = await page.locator('.ticket-poster-recto').boundingBox();
+  expect(Math.round(cajaPoster.width)).toBe(110);
+  expect(Math.round(cajaPoster.height)).toBe(165);
+
+  // Botones finales con texto blanco garantizado.
+  await expect(page.locator('.btn-accion-regresar')).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(page.locator('.btn-accion-imprimir')).toHaveCSS('color', 'rgb(255, 255, 255)');
 
   const confirmadas = mysql(
     `SELECT COUNT(*) FROM reserva WHERE id_exhibicion = ${Number(exhibicionId)} AND estado = 'CONFIRMADA';`

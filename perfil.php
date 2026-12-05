@@ -36,8 +36,10 @@ $perfilDatos = [
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CINEFILO - Mi perfil</title>
+    <link rel="icon" type="image/png" href="assets/img/cinefilologo.png?v=6">
     <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
     <link rel="stylesheet" href="css/perfil.css?v=<?= filemtime(__DIR__ . '/css/perfil.css') ?>">
+    <link rel="stylesheet" href="css/global.css?v=<?= filemtime(__DIR__ . '/css/global.css') ?>">
 </head>
 <body class="body-perfil">
 
@@ -158,5 +160,6 @@ $perfilDatos = [
     <script>window.CINEFILO_PERFIL = <?= json_encode($perfilDatos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
     <script src="js/perfil.js?v=<?= filemtime(__DIR__ . '/js/perfil.js') ?>"></script>
     <?php require __DIR__ . '/php/enlaces.php'; ?>
+<?php require __DIR__ . '/php/footer.php'; ?>
 </body>
 </html>

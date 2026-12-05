@@ -35,7 +35,8 @@ body { background-color: var(--bg-cuerpo); color: var(--color-texto); min-height
   position: sticky;
   top: 0;
   z-index: 1000;
-  border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+  border-bottom: none;
+  box-shadow: none;
 }
 
 .contenedor-nav {

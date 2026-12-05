@@ -77,15 +77,21 @@ if (!bloquearAsientos($exhibicionId, $idPorCodigo, $validos)) {
 $precios = preciosDeExhibicion($exhibicion);
 $totales = calcularTotales($cantidades, $precios, CINEFILO_CARGO_SERVICIO);
 
+// Una orden nueva invalida cualquier boleto anterior de la sesión: confirmar.php
+// no debe mostrar una compra vieja cuando el usuario inicia otra reserva.
+unset($_SESSION['confirmacion']);
+
 $_SESSION['orden'] = [
     'exhibicion_id' => $exhibicionId,
     'pelicula_id'   => (int) $exhibicion['id_pelicula'],
     'pelicula'      => $exhibicion['nombre_pelicula'],
     'clasificacion' => $exhibicion['clasificacion'],
     'poster'        => $exhibicion['poster'],
+    'banner'        => $exhibicion['banner'] ?? $exhibicion['poster'],
     'categoria'     => $exhibicion['categoria'],
     'sucursal'      => $exhibicion['nombre_sucursal'],
     'sala'          => $exhibicion['nombre_sala'],
+    'sala_etiqueta' => etiquetaSala($exhibicion['formato'], $exhibicion['audio']),
     'fecha'         => $exhibicion['fecha'],
     'horario'       => $exhibicion['horario'],
     'formato'       => $exhibicion['formato'],

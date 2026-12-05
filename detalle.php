@@ -20,11 +20,12 @@ if ($pelicula === null) {
 
 $sucursales = listarSucursales();
 
-// Próximos 4 días con funciones (etiquetas del diseño: "jue 08/10").
-$fechas = [];
-for ($i = 1; $i <= 4; $i++) {
-    $fechas[] = date('Y-m-d', strtotime("+{$i} days"));
+// Fechas reales con funciones de esta película (Dune arranca el 17/12 por su preventa).
+$fechas = fechasDePelicula((int) $pelicula['id_pelicula']);
+if ($fechas === []) {
+    $fechas = [date('Y-m-d')];
 }
+$fechaInicial = $fechas[0];
 
 // Opciones de visualización: la fila fija que ofrece la interfaz (2D / 3D proyección
 // e IMAX como sala especial); nunca VIP, que no existe en este proyecto.
@@ -61,8 +62,10 @@ $mostrarIconoUsuario = true;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CINEFILO - Detalles de Película</title>
+  <link rel="icon" type="image/png" href="assets/img/cinefilologo.png?v=6">
   <link rel="stylesheet" href="css/main.css?v=<?= filemtime(__DIR__ . '/css/main.css') ?>">
   <link rel="stylesheet" href="css/detalle.css?v=<?= filemtime(__DIR__ . '/css/detalle.css') ?>">
+  <link rel="stylesheet" href="css/global.css?v=<?= filemtime(__DIR__ . '/css/global.css') ?>">
 </head>
 <body>
 
@@ -108,7 +111,7 @@ $mostrarIconoUsuario = true;
         <button type="button" class="btn-ir-reservar" id="btn-ir-reservar">IR A RESERVAR</button>
 
         <div class="contenedor-poster-cuadrado">
-          <img src="<?= htmlspecialchars($pelicula['poster']) ?>" alt="Poster <?= htmlspecialchars($pelicula['nombre_pelicula']) ?>" onerror="this.src='assets/img/avengerendgame.jpg'">
+          <img src="<?= htmlspecialchars($pelicula['poster']) ?>" alt="Poster <?= htmlspecialchars($pelicula['nombre_pelicula']) ?>" onerror="this.src='<?= htmlspecialchars($pelicula['poster_respaldo']) ?>'">
         </div>
       </div>
 
@@ -151,7 +154,7 @@ $mostrarIconoUsuario = true;
       <!-- 3. Seleccionar Fecha -->
       <div class="bloque-filtro">
         <h3>SELECCIONE LA FECHA</h3>
-        <div class="grupo-botones" id="grupo-fecha">
+        <div class="grupo-botones" id="grupo-fecha" data-fecha-inicial="<?= htmlspecialchars($fechaInicial) ?>">
           <button type="button" class="btn-icono-calendario" title="Calendario">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -160,8 +163,8 @@ $mostrarIconoUsuario = true;
               <line x1="3" y1="10" x2="21" y2="10"></line>
             </svg>
           </button>
-          <?php foreach ($fechas as $fecha): ?>
-          <button type="button" class="btn-opcion btn-fecha" data-valor="<?= $fecha ?>"><strong><?= diaAbreviatura($fecha) ?></strong><span><?= date('d/m', strtotime($fecha)) ?></span></button>
+          <?php foreach ($fechas as $indiceFecha => $fecha): ?>
+          <button type="button" class="btn-opcion btn-fecha<?= $indiceFecha === 0 ? ' seleccionado' : '' ?>" data-valor="<?= $fecha ?>"><strong><?= diaAbreviatura($fecha) ?></strong><span><?= date('d/m', strtotime($fecha)) ?></span></button>
           <?php endforeach; ?>
         </div>
       </div>
@@ -210,5 +213,6 @@ $mostrarIconoUsuario = true;
 
   <script>window.CINEFILO_DETALLE = { peliculaId: <?= (int) $pelicula['id_pelicula'] ?> };</script>
   <script src="js/detalle.js?v=<?= filemtime(__DIR__ . '/js/detalle.js') ?>"></script>
+<?php require __DIR__ . '/php/footer.php'; ?>
 </body>
 </html>

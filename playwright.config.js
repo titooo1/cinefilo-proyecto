@@ -11,8 +11,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   workers: 1,
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  // Margen para la secuencia visual de ~6.3 s con spinners antes del boleto.
+  timeout: 75_000,
+  expect: { timeout: 15_000 },
   reporter: 'list',
   use: {
     baseURL: 'http://localhost/cinefi',
